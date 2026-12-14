@@ -10,6 +10,9 @@ em [docs/DIARIO.md](docs/DIARIO.md).
 
 ### Adicionado
 
+- **Instalador pelo GitHub**: workflow `.github/workflows/instalador.yml` (Actions > Instalador
+  (Windows) > Run workflow) monta `Jarvis-Setup-<versao>.exe` e publica na aba Releases.
+  Versão do pacote: 0.10.0.
 - **Poderes novos, todos opcionais e desligados por padrão** (aba Permissões):
   - **Pesquisar e ler a internet**: `search_web` (resultados com fonte) e `read_webpage` (texto da
     página, em partes). Antes o Jarvis só abria o navegador e não via o conteúdo das páginas.
