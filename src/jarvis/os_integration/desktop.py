@@ -90,8 +90,19 @@ def _sensivel(nome: str) -> bool:
 
 
 TIPOS = {
-    "Button", "CheckBox", "ComboBox", "Document", "Edit", "Hyperlink", "ListItem",
-    "MenuItem", "RadioButton", "TabItem", "Text", "TreeItem", "SplitButton",
+    "Button",
+    "CheckBox",
+    "ComboBox",
+    "Document",
+    "Edit",
+    "Hyperlink",
+    "ListItem",
+    "MenuItem",
+    "RadioButton",
+    "TabItem",
+    "Text",
+    "TreeItem",
+    "SplitButton",
 }
 
 

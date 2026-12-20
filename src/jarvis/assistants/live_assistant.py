@@ -8,6 +8,7 @@ from __future__ import annotations
 import asyncio
 import contextlib
 import logging
+import re
 import threading
 import time
 from pathlib import Path
@@ -31,6 +32,7 @@ from jarvis.errors import (
     tipo_de_queda,
 )
 from jarvis.persona import build_system_prompt
+from jarvis.tools.desktop_tools import CONTROLE
 
 
 def _memoria_do_usuario() -> str:
@@ -332,6 +334,7 @@ class LiveAssistant:
             try:
                 await self._run_tasks(session)
             finally:
+                CONTROLE.parar()
                 for task in list(self._tool_tasks):  # acoes da sessao que caiu
                     task.cancel()
 
@@ -427,6 +430,12 @@ class LiveAssistant:
                 content = message.server_content
                 if content and content.input_transcription and content.input_transcription.text:
                     user_text += content.input_transcription.text
+                    if CONTROLE.estado()["ativo"] and re.search(
+                        r"\b(pare|parar agora|cancele|cancelar|interrompa|para o controle)\b",
+                        user_text,
+                        re.I,
+                    ):
+                        CONTROLE.parar()
                     self._heard_at, self._answer_logged = time.monotonic(), False
                     if content.input_transcription.text.strip() and not self._turn_answered:
                         self._arm_reply_deadline()  # o senhor falou: conta o tempo de resposta
@@ -576,13 +585,15 @@ class LiveAssistant:
         inicio = time.monotonic()
         try:
             args = dict(args)
-            if self._detalhado and not name.startswith("whatsapp_"):
+            if self._detalhado and not name.startswith(("whatsapp_", "desktop_")):
                 logger.info("acao pedida: %s %s", name, _curto(repr(args), 200))
             result = await asyncio.wait_for(
                 asyncio.to_thread(func, **args),
                 timeout=self.registry.timeout_for(name, self.settings),
             )
         except TimeoutError:
+            if name.startswith("desktop_"):
+                CONTROLE.parar()
             logger.error("acao %s passou do tempo maximo", name)
             self._notify_tool(name, ok=False)
             return friendly_message(TimeoutError())
@@ -591,7 +602,7 @@ class LiveAssistant:
             self._notify_tool(name, ok=False)
             return friendly_message(error)
         # O safe_tool transforma excecao das ferramentas em texto "ERRO: ...".
-        if self._detalhado and not name.startswith("whatsapp_"):
+        if self._detalhado and not name.startswith(("whatsapp_", "desktop_")):
             logger.info(
                 "acao %s terminou em %.2f s: %r",
                 name,
@@ -651,7 +662,7 @@ class LiveAssistant:
 
 def _linha_de_acao(name: str, args: Any, result: Any) -> str:
     """Linha curta da acao para o terminal (o texto inteiro de um arquivo lido nao vai)."""
-    if name.startswith("whatsapp_"):
+    if name.startswith(("whatsapp_", "desktop_")):
         return f"  [ação] {name} (conteúdo privado)"
     linha = f"  [ação] {name}({args or ''}) -> {result}"
     if len(linha) > TERMINAL_MAX_CHARS:

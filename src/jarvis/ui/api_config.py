@@ -29,6 +29,7 @@ from jarvis.config import Settings
 from jarvis.logging_setup import registrar_segredos
 from jarvis.microfone import MSG_EM_USO, TesteMicrofone, tocar_pcm
 from jarvis.tools import permissoes
+from jarvis.tools.desktop_tools import CONTROLE
 from jarvis.ui import preferencias
 
 if TYPE_CHECKING:
@@ -61,6 +62,8 @@ METODOS_PUBLICOS: tuple[str, ...] = (
     "conexao_desligar",
     "conexao_ligar",
     "conexoes_estado",
+    "desktop_estado",
+    "desktop_parar",
     "elevenlabs_desligar",
     "elevenlabs_listar_vozes",
     "elevenlabs_salvar",
@@ -426,7 +429,20 @@ class ApiJs:
             return {"ok": False, "mensagem": MSG_PERMISSOES}
         if not preferencias.salvar_permissoes(validas):
             return {"ok": False, "mensagem": MSG_SALVAR_FALHOU}
+        if not validas["desktop"]:
+            CONTROLE.parar()
         return {"ok": True, "mensagem": MSG_PERMISSOES_OK, "permissoes": validas}
+
+    @_seguro(_falha)
+    def desktop_estado(self) -> dict[str, Any]:
+        """Expõe só o aplicativo e o prazo, sem títulos, controles ou imagens."""
+        return CONTROLE.estado()
+
+    @_seguro(_falha)
+    def desktop_parar(self) -> dict[str, Any]:
+        """Permite interromper, nunca iniciar controle a partir do HTML."""
+        CONTROLE.parar()
+        return CONTROLE.estado()
 
     # --------------------------------------------------------------- conexoes
     @_seguro(_falha)
