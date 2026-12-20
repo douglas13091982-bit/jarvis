@@ -27,6 +27,7 @@ from jarvis.tools.security import MSG_OUTROS_DRIVES as MSG_OUTROS_DRIVES
 # ------------------------------------------------------------------ modelo
 CHAVE_ARQUIVOS = "arquivos"
 CHAVE_APPS = "apps"
+CHAVE_DESKTOP = "desktop"
 CHAVE_INTERNET = "internet"
 CHAVE_NAVEGADOR = "navegador"
 CHAVE_WHATSAPP = "whatsapp"
@@ -39,6 +40,7 @@ CHAVE_OUTROS_DRIVES = "outros_drives"
 NIVEIS_ARQUIVOS: tuple[str, ...] = ("nenhum", "ler", "ler_gravar", "ler_gravar_excluir")
 CHAVES_BOOL: tuple[str, ...] = (
     CHAVE_APPS,
+    CHAVE_DESKTOP,
     CHAVE_INTERNET,
     CHAVE_NAVEGADOR,
     CHAVE_WHATSAPP,
@@ -53,6 +55,7 @@ PADRAO: Mapping[str, Any] = types.MappingProxyType(
     {
         CHAVE_ARQUIVOS: "nenhum",
         CHAVE_APPS: False,
+        CHAVE_DESKTOP: False,
         CHAVE_INTERNET: False,
         CHAVE_NAVEGADOR: False,
         CHAVE_WHATSAPP: False,
@@ -82,6 +85,11 @@ EXIGENCIAS: Mapping[str, tuple[str, Any] | None] = types.MappingProxyType(
         "open_app": (CHAVE_APPS, True),
         "focus_app": (CHAVE_APPS, True),
         "close_app": (CHAVE_APPS, True),
+        # controle da janela autorizada
+        "desktop_read": (CHAVE_DESKTOP, True),
+        "desktop_action": (CHAVE_DESKTOP, True),
+        "desktop_vision": (CHAVE_DESKTOP, True),
+        "desktop_stop": None,
         # internet
         "open_website": (CHAVE_INTERNET, True),
         "web_search": (CHAVE_INTERNET, True),
@@ -129,6 +137,10 @@ NOMES_AMIGAVEIS: Mapping[str, str] = types.MappingProxyType(
         "open_app": "abrir programas",
         "focus_app": "trazer janelas para a frente",
         "close_app": "fechar programas",
+        "desktop_read": "identificar controles da janela",
+        "desktop_action": "agir na janela autorizada",
+        "desktop_vision": "analisar a imagem da janela",
+        "desktop_stop": "interromper o controle",
         "open_website": "abrir sites",
         "web_search": "pesquisar na internet",
         "read_webpage": "ler páginas da internet",
@@ -193,6 +205,11 @@ ROTULOS_ARQUIVOS: Mapping[str, str] = types.MappingProxyType(
 DESCRICOES_CHAVES: Mapping[str, tuple[str, str]] = types.MappingProxyType(
     {
         CHAVE_APPS: ("Abrir e fechar programas", "Abre, fecha e lista os programas pelo nome."),
+        CHAVE_DESKTOP: (
+            "Controlar janelas do Windows",
+            "Leitura de controles por 2 minutos na janela autorizada. Cliques, digitação e "
+            "imagens exigem confirmação. Esc interrompe o controle.",
+        ),
         CHAVE_INTERNET: (
             "Pesquisar e ler a internet",
             "Abre sites, pesquisa e lê o texto das páginas para resumir. Só leitura.",

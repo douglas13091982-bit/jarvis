@@ -88,6 +88,17 @@
     box-shadow: 0 0 8px var(--estado); transition: background 0.4s, box-shadow 0.4s;
     flex: none;
   }
+  #desktop-sessao:not([hidden]) {
+    display: flex; align-items: center; gap: 12px; padding: 4px 5px 4px 12px;
+    border: 1px solid var(--primaria); border-radius: 8px; background: var(--vidro-forte);
+    color: var(--texto); font-size: 13px; white-space: nowrap;
+  }
+  #desktop-sessao time { font-variant-numeric: tabular-nums; color: var(--primaria); }
+  #desktop-parar { padding: 5px 10px; color: #fff; background: #a62236; border-radius: 5px; }
+  #desktop-parar:hover { background: #bf243c; }
+  @media(max-width: 980px) {
+    #topo:has(#desktop-sessao:not([hidden])) :is(#marca,#nome-visual,.separador,#pilula) { display:none; }
+  }
   #btn-trocar {
     display: flex; align-items: center; gap: 8px; padding: 7px 12px;
     font-size: 12px; letter-spacing: 0.08em; color: var(--texto);
@@ -618,6 +629,11 @@
   <span class="separador" aria-hidden="true"></span>
   <span id="nome-visual" class="rotulo"></span>
   <span class="espaco"></span>
+  <div id="desktop-sessao" hidden>
+    <span id="desktop-app"></span>
+    <time id="desktop-tempo"></time>
+    <button type="button" id="desktop-parar" title="Interromper o controle da janela (Esc)">Parar · Esc</button>
+  </div>
   <span id="pilula" role="status" aria-live="polite">
     <span class="ponto" aria-hidden="true"></span>
     <span id="pilula-texto" class="rotulo">em espera</span>
@@ -2117,6 +2133,32 @@
       })
       .finally(() => clearTimeout(timer));
   }
+  // O painel mostra só o programa e o prazo. Nunca solicita captura ou cliques.
+  const faixaDesktop = $("desktop-sessao");
+  let revisaoDesktop = 0;
+  function mostrarDesktop(r) {
+    if (!r || !r.ok) return;
+    faixaDesktop.hidden = !r.ativo;
+    if (!r.ativo) return;
+    $("desktop-app").textContent = r.app ? "Controle · " + r.app : "Aguardando autorização";
+    const s = Math.max(0, Number(r.segundos) || 0);
+    $("desktop-tempo").textContent = s ? Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0") : "";
+  }
+  async function observarDesktop() {
+    if (window.pywebview && window.pywebview.api) {
+      const versao = revisaoDesktop;
+      const r = await api("desktop_estado");
+      if (versao === revisaoDesktop) mostrarDesktop(r);
+    }
+    setTimeout(observarDesktop, faixaDesktop.hidden ? 1500 : 750);
+  }
+  $("desktop-parar").addEventListener("click", async () => {
+    revisaoDesktop++;
+    const r = await api("desktop_parar");
+    revisaoDesktop++;
+    mostrarDesktop(r);
+  });
+  observarDesktop();
   // Os metodos devolvem {ok,...} ou bool (microfone_parar, abrir_link, salvar_visual).
   const deuCerto = (r) => r === true || (!!r && typeof r === "object" && r.ok === true);
   const mensagemDe = (r, padrao) => (r && typeof r === "object" && typeof r.mensagem === "string" && r.mensagem.trim() ? r.mensagem.trim() : padrao);
@@ -2141,8 +2183,8 @@
   // ---------------- permissoes (mesmo modelo do Python: tools/permissoes.py)
   // Tudo desligado por padrao; valor estranho vira desligado.
   const NIVEIS_ARQUIVOS = ["nenhum", "ler", "ler_gravar", "ler_gravar_excluir"];
-  const CHAVES_PERM = ["apps", "internet", "navegador", "whatsapp", "downloads", "comandos", "email", "outros_drives"];
-  const PERM_DESLIGADO = { arquivos: "nenhum", apps: false, internet: false, navegador: false, whatsapp: false, downloads: false, comandos: false, email: false, outros_drives: false };
+  const CHAVES_PERM = ["apps", "desktop", "internet", "navegador", "whatsapp", "downloads", "comandos", "email", "outros_drives"];
+  const PERM_DESLIGADO = { arquivos: "nenhum", apps: false, desktop: false, internet: false, navegador: false, whatsapp: false, downloads: false, comandos: false, email: false, outros_drives: false };
   function normalizarPermissoes(bruto) {
     const b = bruto && typeof bruto === "object" ? bruto : {};
     const p = { arquivos: NIVEIS_ARQUIVOS.includes(b.arquivos) ? b.arquivos : "nenhum" };
@@ -2160,6 +2202,7 @@
     ],
     chaves: [
       { id: "apps", rotulo: "Abrir e fechar programas", descricao: "Abre, fecha e lista os programas pelo nome." },
+      { id: "desktop", rotulo: "Controlar janelas do Windows", descricao: "Leitura de controles por 2 minutos na janela autorizada. Cliques, digitação e imagens exigem confirmação. Esc interrompe o controle." },
       { id: "internet", rotulo: "Pesquisar e ler a internet", descricao: "Abre sites, pesquisa e lê o texto das páginas para resumir. Só leitura." },
       { id: "navegador", rotulo: "Controlar o navegador", descricao: "Navega, clica e preenche formulários numa janela que você vê. Enviar, comprar e apagar sempre pedem o seu sim. Não digita senhas." },
       { id: "whatsapp", rotulo: "Usar o WhatsApp", descricao: "Lê as mensagens, avisa o que chegou e responde pelo WhatsApp Web. Cada mensagem enviada pede o seu sim." },
