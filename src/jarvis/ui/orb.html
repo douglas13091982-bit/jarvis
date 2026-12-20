@@ -1070,10 +1070,10 @@
     speaking: { texto: "falando", mistura: 1, agitacao: 0.6 },
     offline: { texto: "sem conexão", mistura: 0, agitacao: 0.05 },
   };
-  const ORDEM = ["galaxia", "globo", "cortex", "reator", "holograma", "mapa", "esfera", "aura", "cerebro"];
+  const ORDEM = ["globo", "galaxia", "cortex", "reator", "holograma", "mapa", "esfera", "aura", "cerebro"];
   // Visual de entrada (sem escolha salva ou id desconhecido). Se ele falhar, cai no "globo",
   // o mais simples; se o globo falhar, cai no circulo de RESERVA.
-  const PADRAO = "galaxia";
+  const PADRAO = "globo";
   const ESTADOS_DEMO = ["listening", "thinking", "speaking"];
 
   // Visual de reserva: so um circulo, para a janela nunca ficar vazia.
@@ -3222,7 +3222,7 @@
   renderInfo();
   renderSessao();
   renderFerramentas();
-  // Abre direto no visual salvo (ou no PADRAO, a Galaxia Neural); a tela de escolha so abre
+  // Abre direto no visual salvo (ou no PADRAO, o Globo); a tela de escolha so abre
   // pelo botao "Trocar visual". CONFIG.primeiraVez fica so como informacao.
   aplicarVisual(obterDef(CONFIG.visual || PADRAO));
   window.jarvis.setState("idle");

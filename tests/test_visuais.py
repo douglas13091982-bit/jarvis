@@ -35,8 +35,8 @@ def pref(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
 
 def test_visuais_tem_os_nove_ids() -> None:
     assert VISUAIS == (
-        "galaxia",
         "globo",
+        "galaxia",
         "cortex",
         "reator",
         "holograma",
@@ -45,7 +45,7 @@ def test_visuais_tem_os_nove_ids() -> None:
         "aura",
         "cerebro",
     )
-    assert preferencias.VISUAL_PADRAO == "galaxia"
+    assert preferencias.VISUAL_PADRAO == "globo"
     assert VISUAIS[0] == preferencias.VISUAL_PADRAO  # primeiro cartao da tela de escolha
 
 
@@ -168,10 +168,10 @@ def test_settings_visual_padrao_vazio() -> None:
     assert Settings(api_key="x").visual == ""
 
 
-def test_montar_config_primeira_vez_abre_na_galaxia(pref: Path) -> None:
+def test_montar_config_primeira_vez_abre_no_globo(pref: Path) -> None:
     settings = Settings(api_key="x", user_name="Carlos", headphones=True)
     config = montar_config(settings)
-    assert config["visual"] == "galaxia" and config["primeiraVez"] is True
+    assert config["visual"] == "globo" and config["primeiraVez"] is True
     assert config["info"] == {
         "voz": "Charon",
         "modelo": settings.live_model,
@@ -191,7 +191,7 @@ def test_montar_config_com_preferencia_e_env(pref: Path) -> None:
 
 def test_montar_config_env_invalido_cai_no_padrao(pref: Path) -> None:
     config = montar_config(Settings(api_key="x", visual="matrix"))
-    assert config["visual"] == "galaxia" and config["primeiraVez"] is True
+    assert config["visual"] == "globo" and config["primeiraVez"] is True
 
 
 # ------------------------------------------------------------------ montar_html

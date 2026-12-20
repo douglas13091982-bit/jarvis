@@ -26,12 +26,11 @@ from typing import Any
 logger = logging.getLogger(__name__)
 
 # Lista oficial dos visuais (um arquivo ui/visuais/<id>.js para cada um). A ordem e a da tela
-# de escolha. "galaxia" (Galaxia Neural) e o visual de entrada: a janela abre nele quando nada
-# foi escolhido. "globo" (o orb original) e o mais simples e fica como reserva quando um visual
-# falha (isso e feito no orb.html).
+# de escolha. "globo" e o visual de entrada em uma instalacao nova e a reserva
+# quando outro visual falha (isso e feito no orb.html).
 VISUAIS: tuple[str, ...] = (
-    "galaxia",
     "globo",
+    "galaxia",
     "cortex",
     "reator",
     "holograma",
@@ -40,7 +39,7 @@ VISUAIS: tuple[str, ...] = (
     "aura",
     "cerebro",
 )
-VISUAL_PADRAO = "galaxia"
+VISUAL_PADRAO = "globo"
 
 ARQUIVO = "preferencias.json"
 ARQUIVO_MAX_BYTES = 256 * 1024  # o normal e menos de 1 KB

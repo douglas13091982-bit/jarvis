@@ -389,7 +389,7 @@ def test_estado_config_sem_chave(pastas: dict[str, Path]) -> None:
     estado = _api().estado_config()
     assert estado["tem_chave"] is False and estado["chave_final"] == ""
     assert estado["configurado"] is False
-    assert estado["voz"] == "Charon" and estado["visual"] == "galaxia"
+    assert estado["voz"] == "Charon" and estado["visual"] == "globo"
     assert estado["elevenlabs"] == {
         "ativo": False,
         "configurado": False,
