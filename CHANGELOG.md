@@ -8,6 +8,21 @@ em [docs/DIARIO.md](docs/DIARIO.md).
 
 ## [Não publicado]
 
+### 0.15.0 • Visão ao vivo no Windows
+
+1. Ative **Controlar janelas do Windows** em **Configurações → Permissões**, salve e conecte a voz.
+2. Abra o programa desejado. Em **Visão ao vivo**, escolha a janela e confirme.
+   Por voz, experimente “Jarvis, acompanhe o Bloco de Notas ao vivo”.
+3. Mantenha essa janela em primeiro plano. Pergunte “O que mudou na janela?”.
+   Para encerrar, pressione **Esc** ou use **Parar**.
+
+O Jarvis envia ao Gemini até uma imagem por segundo da janela selecionada por até dez minutos.
+Isso consome cota da API. Use apenas conteúdo que você possa compartilhar. A perda de foco
+ou de conexão encerra a sessão. A reconexão exige nova autorização. A seleção agora inclui
+outros programas que oferecem controles do Windows. Cliques exigem confirmação e a digitação
+direta continua limitada ao Bloco de Notas vazio. Use os comandos específicos para navegador
+e WhatsApp. Algumas janelas protegidas ou com controles personalizados podem ficar indisponíveis.
+
 ### 0.14.0 • Controle de uma janela do Windows
 
 1. Em **Configurações → Permissões**, ative **Controlar janelas do Windows** e salve.

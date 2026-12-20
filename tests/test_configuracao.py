@@ -385,6 +385,34 @@ def test_api_expoe_exatamente_os_metodos_do_contrato() -> None:
     assert all(nome.startswith("_") for nome in vars(api))
 
 
+def test_seletor_desktop_valida_chave_e_permissao(monkeypatch: pytest.MonkeyPatch) -> None:
+    from unittest.mock import Mock
+
+    from jarvis.os_integration.desktop import Alvo
+    from jarvis.os_integration.windows import Window
+    from jarvis.tools.desktop_tools import CONTROLE
+
+    api = _api()
+    voz = Mock()
+    alvo = Alvo(Window("blender.exe", "Cena", 15), 4)
+    voz.motor.janelas.return_value = [alvo]
+    voz.compartilhar.return_value = "Visão ao vivo autorizada."
+    monkeypatch.setattr(CONTROLE, "voz", voz)
+    estado = {"desktop": False}
+    monkeypatch.setattr(preferencias, "carregar_permissoes", lambda: estado)
+    assert not api.desktop_janelas()["ok"]
+    estado["desktop"] = True
+    assert not api.desktop_iniciar("blender.exe")["ok"]
+    chave = api.desktop_janelas()["janelas"][0]["id"]
+    assert api.desktop_iniciar(chave)["ok"]
+    voz.compartilhar.assert_called_once_with(alvo)
+    assert not api.desktop_iniciar(chave)["ok"]
+    chave = api.desktop_janelas()["janelas"][0]["id"]
+    voz.motor.janelas.return_value = []
+    assert not api.desktop_iniciar(chave)["ok"]
+    assert voz.compartilhar.call_count == 1
+
+
 def test_painel_whatsapp_exige_permissao(monkeypatch: pytest.MonkeyPatch) -> None:
     from jarvis.tools.whatsapp_tools import WhatsAppTools
 
