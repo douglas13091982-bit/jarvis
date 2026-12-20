@@ -435,7 +435,7 @@ def test_visual_salvo_que_nao_existe_mais_abre_o_padrao(
 ) -> None:
     _configurar(pastas, visual="antigo_removido")
     m = abrir()
-    assert m.texto("nome-visual") == "Galáxia Neural"
+    assert m.texto("nome-visual") == "Globo"
     _sem_erros(m)
 
 
