@@ -1,18 +1,11 @@
 name: Instalador (Windows)
 
-# Monta o instalador Jarvis-Setup-<versao>.exe num Windows do GitHub.
-# Como usar: aba Actions > "Instalador (Windows)" > Run workflow.
-# Se marcar "publicar_release", o .exe tambem vai para a aba Releases (download direto).
 on:
-  workflow_dispatch:
-    inputs:
-      publicar_release:
-        description: "Publicar o .exe na aba Releases (download direto, sem zip)"
-        type: boolean
-        default: true
+  push:
+    branches: ["build/jarvis-0.13.0-dae75f5"]
 
 permissions:
-  contents: write
+  contents: read
 
 jobs:
   instalador:
@@ -21,6 +14,9 @@ jobs:
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: dae75f5698c3ce641eaa515d17bf805aebc5f79b
+          persist-credentials: false
 
       - uses: actions/setup-python@v5
         with:
@@ -54,18 +50,3 @@ jobs:
             dist/Jarvis-Setup-*.exe.sha256.txt
           if-no-files-found: error
           retention-days: 30
-
-      - name: Publicar na aba Releases
-        if: ${{ inputs.publicar_release }}
-        shell: pwsh
-        env:
-          GH_TOKEN: ${{ github.token }}
-          VERSAO: ${{ steps.versao.outputs.versao }}
-        run: |
-          $tag = "v$env:VERSAO-build${{ github.run_number }}"
-          gh release create $tag `
-            "dist/Jarvis-Setup-$env:VERSAO.exe" `
-            "dist/Jarvis-Setup-$env:VERSAO.exe.sha256.txt" `
-            --target ${{ github.sha }} `
-            --title "Jarvis $env:VERSAO (build ${{ github.run_number }})" `
-            --notes "Instalador montado automaticamente a partir do commit ${{ github.sha }}. Confira o SHA-256 no arquivo .sha256.txt."
