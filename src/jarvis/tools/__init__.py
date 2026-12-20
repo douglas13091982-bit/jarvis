@@ -30,6 +30,7 @@ from jarvis.tools.office_tools import OfficeTools
 from jarvis.tools.security import PathGuard
 from jarvis.tools.system_tools import SystemTools
 from jarvis.tools.web_tools import WebTools
+from jarvis.tools.whatsapp_tools import WhatsAppTools
 
 logger = logging.getLogger(__name__)
 
@@ -46,6 +47,10 @@ SLOW_TOOLS = frozenset(
         "browser_type",
         "browser_press",
         "browser_scroll",
+        "whatsapp_open",
+        "whatsapp_unread",
+        "whatsapp_read",
+        "whatsapp_send",
         "download_file",
         "run_command",
         "use_drive_for_memory",
@@ -150,12 +155,15 @@ class ToolRegistry:
 
         self._navegador = BrowserTools(confirm=confirmar)
         atexit.register(self._navegador.fechar_tudo)
+        self._whatsapp = WhatsAppTools(confirm=confirmar)
+        atexit.register(self._whatsapp.fechar_tudo)
         providers: tuple[Any, ...] = (
             SystemTools(),
             MemoryTools(confirm=confirmar),
             self._apps,
             WebTools(),
             self._navegador,
+            self._whatsapp,
             DownloadTools(self._guard, confirm=confirmar),
             CommandTools(self._guard, confirm=confirmar),
             files,

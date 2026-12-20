@@ -10,6 +10,13 @@ em [docs/DIARIO.md](docs/DIARIO.md).
 
 ### Adicionado
 
+- **WhatsApp pelo WhatsApp Web** (permissão nova **Usar o WhatsApp**, desligada por padrão):
+  `whatsapp_open` (conecta; o QR code é lido uma só vez e a conta fica guardada num perfil
+  próprio do Jarvis), `whatsapp_unread` (quem mandou mensagem nova), `whatsapp_read` (lê uma
+  conversa) e `whatsapp_send` (responde). **Enviar sempre abre Sim/Não** com o contato e o texto
+  exatos, e só envia se a conversa aberta ainda for a aprovada. Mensagens recebidas chegam
+  marcadas como informação, nunca como ordem; só enderecos do próprio WhatsApp carregam e abas
+  extras são fechadas. Os seletores do site ficam em `SELETORES`, num só lugar.
 - **Memória de longo prazo** (`remember`, `forget`, `list_memories`): o Jarvis guarda fatos sobre
   o senhor em um arquivo de texto (`memorias.md`, que dá para abrir e editar), lembra deles nas
   próximas conversas e não guarda senhas, chaves nem cartões. **Google Drive**: `use_drive_for_memory`

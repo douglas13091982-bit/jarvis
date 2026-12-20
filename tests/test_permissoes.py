@@ -25,6 +25,7 @@ DESLIGADO = {
     "apps": False,
     "internet": False,
     "navegador": False,
+    "whatsapp": False,
     "downloads": False,
     "comandos": False,
     "email": False,
@@ -35,6 +36,7 @@ TUDO = {
     "apps": True,
     "internet": True,
     "navegador": True,
+    "whatsapp": True,
     "downloads": True,
     "comandos": True,
     "email": True,
@@ -62,6 +64,10 @@ CONTRATO: dict[str, tuple[str, Any] | None] = {
     "browser_press": ("navegador", True),
     "browser_scroll": ("navegador", True),
     "browser_close": ("navegador", True),
+    "whatsapp_open": ("whatsapp", True),
+    "whatsapp_unread": ("whatsapp", True),
+    "whatsapp_read": ("whatsapp", True),
+    "whatsapp_send": ("whatsapp", True),
     "download_file": ("downloads", True),
     "run_command": ("comandos", True),
     "draft_email": ("email", True),
@@ -201,7 +207,7 @@ def test_cada_nivel_de_arquivos(nivel: str) -> None:
 
 
 @pytest.mark.parametrize(
-    "categoria", ["apps", "internet", "navegador", "downloads", "comandos", "email"]
+    "categoria", ["apps", "internet", "navegador", "whatsapp", "downloads", "comandos", "email"]
 )
 def test_cada_categoria_liga_so_as_suas(categoria: str) -> None:
     ligado = {**DESLIGADO, categoria: True}

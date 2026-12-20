@@ -61,7 +61,7 @@ def test_aba_permissoes_mostra_tudo_desligado_e_salva_na_hora(
     m.pg.keyboard.press("ArrowRight")
     assert m.pg.evaluate("document.activeElement.id") == "cfg-aba-permissoes"
     assert m.visivel("#cfg-painel-permissoes")
-    assert m.ate("document.querySelectorAll('#cfg-permissoes input').length === 11")
+    assert m.ate("document.querySelectorAll('#cfg-permissoes input').length === 12")
     assert _checado(m, "#cfg-perm-arquivos-nenhum")
     for chave in permissoes.CHAVES_BOOL:
         assert not _checado(m, f"#cfg-perm-{chave}")

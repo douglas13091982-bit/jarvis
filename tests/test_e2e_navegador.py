@@ -353,6 +353,7 @@ def test_primeira_vez_completa_e_segunda_abertura(
         "apps": False,
         "internet": False,
         "navegador": False,
+        "whatsapp": False,
         "downloads": False,
         "comandos": False,
         "email": False,

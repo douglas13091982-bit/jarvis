@@ -36,6 +36,10 @@ EXPECTED_NAMES = [
     "browser_press",
     "browser_scroll",
     "browser_close",
+    "whatsapp_open",
+    "whatsapp_unread",
+    "whatsapp_read",
+    "whatsapp_send",
     # download e comandos
     "download_file",
     "run_command",

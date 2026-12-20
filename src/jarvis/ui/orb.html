@@ -2104,8 +2104,8 @@
   // ---------------- permissoes (mesmo modelo do Python: tools/permissoes.py)
   // Tudo desligado por padrao; valor estranho vira desligado.
   const NIVEIS_ARQUIVOS = ["nenhum", "ler", "ler_gravar", "ler_gravar_excluir"];
-  const CHAVES_PERM = ["apps", "internet", "navegador", "downloads", "comandos", "email", "outros_drives"];
-  const PERM_DESLIGADO = { arquivos: "nenhum", apps: false, internet: false, navegador: false, downloads: false, comandos: false, email: false, outros_drives: false };
+  const CHAVES_PERM = ["apps", "internet", "navegador", "whatsapp", "downloads", "comandos", "email", "outros_drives"];
+  const PERM_DESLIGADO = { arquivos: "nenhum", apps: false, internet: false, navegador: false, whatsapp: false, downloads: false, comandos: false, email: false, outros_drives: false };
   function normalizarPermissoes(bruto) {
     const b = bruto && typeof bruto === "object" ? bruto : {};
     const p = { arquivos: NIVEIS_ARQUIVOS.includes(b.arquivos) ? b.arquivos : "nenhum" };
@@ -2125,6 +2125,7 @@
       { id: "apps", rotulo: "Abrir e fechar programas", descricao: "Abre, fecha e lista os programas pelo nome." },
       { id: "internet", rotulo: "Pesquisar e ler a internet", descricao: "Abre sites, pesquisa e lê o texto das páginas para resumir. Só leitura." },
       { id: "navegador", rotulo: "Controlar o navegador", descricao: "Navega, clica e preenche formulários numa janela que você vê. Enviar, comprar e apagar sempre pedem o seu sim. Não digita senhas." },
+      { id: "whatsapp", rotulo: "Usar o WhatsApp", descricao: "Lê as mensagens, avisa o que chegou e responde pelo WhatsApp Web. Cada mensagem enviada pede o seu sim." },
       { id: "downloads", rotulo: "Baixar arquivos", descricao: "Baixa arquivos da internet para a pasta Downloads, com o seu sim a cada download. Nunca baixa programas." },
       { id: "comandos", rotulo: "Executar comandos (avançado)", descricao: "Roda comandos no computador. Você vê o comando exato e aprova cada um. Comandos perigosos são sempre recusados." },
       { id: "email", rotulo: "Preparar e-mails", descricao: "Deixa o e-mail pronto no seu programa de e-mail. Quem envia é você." },

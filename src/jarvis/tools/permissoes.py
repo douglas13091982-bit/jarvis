@@ -29,6 +29,7 @@ CHAVE_ARQUIVOS = "arquivos"
 CHAVE_APPS = "apps"
 CHAVE_INTERNET = "internet"
 CHAVE_NAVEGADOR = "navegador"
+CHAVE_WHATSAPP = "whatsapp"
 CHAVE_DOWNLOADS = "downloads"
 CHAVE_COMANDOS = "comandos"
 CHAVE_EMAIL = "email"
@@ -40,6 +41,7 @@ CHAVES_BOOL: tuple[str, ...] = (
     CHAVE_APPS,
     CHAVE_INTERNET,
     CHAVE_NAVEGADOR,
+    CHAVE_WHATSAPP,
     CHAVE_DOWNLOADS,
     CHAVE_COMANDOS,
     CHAVE_EMAIL,
@@ -53,6 +55,7 @@ PADRAO: Mapping[str, Any] = types.MappingProxyType(
         CHAVE_APPS: False,
         CHAVE_INTERNET: False,
         CHAVE_NAVEGADOR: False,
+        CHAVE_WHATSAPP: False,
         CHAVE_DOWNLOADS: False,
         CHAVE_COMANDOS: False,
         CHAVE_EMAIL: False,
@@ -91,6 +94,11 @@ EXIGENCIAS: Mapping[str, tuple[str, Any] | None] = types.MappingProxyType(
         "browser_press": (CHAVE_NAVEGADOR, True),
         "browser_scroll": (CHAVE_NAVEGADOR, True),
         "browser_close": (CHAVE_NAVEGADOR, True),
+        # WhatsApp Web (ler e ver o que chegou; enviar sempre abre Sim/Nao)
+        "whatsapp_open": (CHAVE_WHATSAPP, True),
+        "whatsapp_unread": (CHAVE_WHATSAPP, True),
+        "whatsapp_read": (CHAVE_WHATSAPP, True),
+        "whatsapp_send": (CHAVE_WHATSAPP, True),
         # baixar arquivos (confirmacao a cada download)
         "download_file": (CHAVE_DOWNLOADS, True),
         # comandos no computador (confirmacao a cada comando)
@@ -130,6 +138,10 @@ NOMES_AMIGAVEIS: Mapping[str, str] = types.MappingProxyType(
         "browser_press": "controlar o navegador",
         "browser_scroll": "controlar o navegador",
         "browser_close": "controlar o navegador",
+        "whatsapp_open": "usar o WhatsApp",
+        "whatsapp_unread": "usar o WhatsApp",
+        "whatsapp_read": "usar o WhatsApp",
+        "whatsapp_send": "usar o WhatsApp",
         "download_file": "baixar arquivos",
         "run_command": "executar comandos",
         "draft_email": "preparar e-mails",
@@ -188,6 +200,11 @@ DESCRICOES_CHAVES: Mapping[str, tuple[str, str]] = types.MappingProxyType(
             "Navega, clica e preenche formulários numa janela que você vê. "
             "Enviar, comprar e apagar sempre pedem o seu sim. Não digita senhas.",
         ),
+        CHAVE_WHATSAPP: (
+            "Usar o WhatsApp",
+            "Lê as mensagens, avisa o que chegou e responde pelo WhatsApp Web. "
+            "Cada mensagem enviada pede o seu sim.",
+        ),
         CHAVE_DOWNLOADS: (
             "Baixar arquivos",
             "Baixa arquivos da internet para a pasta Downloads, com o seu sim a cada download. "
@@ -243,7 +260,7 @@ def validar(dados: object) -> dict[str, Any] | None:
     """Validacao ESTRITA do que a pagina mandou: devolve o modelo completo ou None.
 
     Diferente de ``normalizar``, aqui qualquer coisa errada recusa tudo: precisa ter
-    EXATAMENTE as 5 chaves, ``arquivos`` com um dos 4 niveis e as outras com bool de verdade.
+    EXATAMENTE todas as chaves, ``arquivos`` com um dos 4 niveis e as outras com bool de verdade.
 
     Args:
         dados: dicionario vindo do JavaScript.
