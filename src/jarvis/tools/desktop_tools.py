@@ -258,9 +258,7 @@ class DesktopTools:
             iguais = [item for item in atuais if item == esperado]
             if len(iguais) != 1:
                 raise Recusado("O controle mudou. Não executei a ação.")
-            retorno = self.motor.agir(
-                s.alvo, iguais[0], acao, texto, lambda: self._sessao(validar)
-            )
+            retorno = self.motor.agir(s.alvo, iguais[0], acao, texto, lambda: self._sessao(validar))
             time.sleep(0.25)
             self._sessao(validar)
             try:

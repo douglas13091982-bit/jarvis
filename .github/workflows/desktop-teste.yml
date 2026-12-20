@@ -21,6 +21,41 @@ jobs:
           PYTHONPATH: src
           PYTHONUTF8: '1'
         run: python scripts/teste_janela.py
+      - name: Testar Bloco de Notas no runner descartável
+        env:
+          PYTHONPATH: src
+          PYTHONUTF8: '1'
+        run: |
+          python -m pip install -e .
+          @'
+          import os
+          import subprocess
+          import time
+          from pathlib import Path
+          
+          from jarvis.os_integration.desktop import DesktopWindows, _pid
+          from jarvis.tools.desktop_tools import DesktopTools
+          
+          assert os.environ.get("GITHUB_ACTIONS") == "true"
+          app = DesktopWindows()
+          with subprocess.Popen([str(Path(os.environ["WINDIR"]) / "System32" / "notepad.exe")]) as p:
+              try:
+                  time.sleep(2)
+                  alvo = app.selecionar(("notepad.exe",))
+                  assert _pid(alvo.janela.hwnd) == p.pid
+                  pc = DesktopTools(lambda t, m: True, lambda: True, lambda b, q: "PNG" if b.startswith(b"\x89PNG") else "erro")
+                  print(pc.desktop_read("bloco de notas"))
+                  assert "PNG" in pc.desktop_vision("teste")
+                  chave = next(i for i, c in pc.itens.items() if c.tipo in ("Edit", "Document"))
+                  resultado = pc.desktop_action(chave, "escrever", "Olá, Douglas!")
+                  print(resultado)
+                  assert "Texto conferido" in resultado
+                  pc.desktop_stop()
+                  print("Bloco de Notas Windows OK")
+              finally:
+                  p.terminate()
+          '@ | Set-Content -Encoding utf8 "$env:RUNNER_TEMP/bloco.py"
+          python "$env:RUNNER_TEMP/bloco.py"
       - name: Conferir código
         if: always()
         run: |
