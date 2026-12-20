@@ -41,6 +41,15 @@ jobs:
           $v = (Select-String -Path pyproject.toml -Pattern '^\s*version\s*=\s*"([^"]+)"' | Select-Object -First 1).Matches[0].Groups[1].Value
           "versao=$v" >> $env:GITHUB_OUTPUT
 
+      - name: Conferir integridade e versão do instalador
+        shell: pwsh
+        run: |
+          $setup = Get-Item -LiteralPath 'dist/Jarvis-Setup-0.13.0.exe'
+          $hash = (Get-FileHash -LiteralPath $setup.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
+          $registro = (Get-Content -LiteralPath "$($setup.FullName).sha256.txt" -Raw).Trim()
+          if ($registro -ne "$hash  $($setup.Name)") { throw "SHA-256 diferente do arquivo gerado" }
+          Write-Host "$($setup.Name) $($setup.Length) bytes SHA256=$hash"
+
       - name: Guardar o instalador (aba da execucao)
         uses: actions/upload-artifact@v4
         with:
