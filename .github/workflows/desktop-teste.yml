@@ -1,0 +1,90 @@
+name: Visão 015
+on:
+  push:
+    branches: ["build/teste-visao-015-bb3e0b1"]
+permissions:
+  contents: read
+jobs:
+  janela:
+    runs-on: windows-latest
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: python -m pip install pythonnet==3.2.1 ruff
+      - name: Interface nativa
+        env:
+          PYTHONPATH: src
+          PYTHONUTF8: '1'
+        run: python scripts/teste_janela.py
+      - name: Testar Bloco de Notas no runner descartável
+        env:
+          PYTHONPATH: src
+          PYTHONUTF8: '1'
+        run: |
+          python -m pip install -e .
+          @'
+          import asyncio
+          import inspect
+          from google.genai.live import AsyncSession
+          from google.genai import types
+          assert "video" in inspect.signature(AsyncSession.send_realtime_input).parameters
+          import os
+          import subprocess
+          import time
+          from pathlib import Path
+          
+          from jarvis.os_integration.desktop import DesktopWindows, _pid
+          from jarvis.tools.desktop_tools import DesktopTools
+          
+          assert os.environ.get("GITHUB_ACTIONS") == "true"
+          app = DesktopWindows()
+          with subprocess.Popen([str(Path(os.environ["WINDIR"]) / "System32" / "notepad.exe")]) as p:
+              try:
+                  time.sleep(2)
+                  alvo = app.selecionar(("notepad.exe",))
+                  assert _pid(alvo.janela.hwnd) == p.pid
+                  pc = DesktopTools(lambda t, m: True, lambda: True, lambda b, q: "PNG" if b.startswith(b"\x89PNG") else "erro")
+                  print(pc.desktop_read("bloco de notas"))
+                  assert "PNG" in pc.desktop_vision("teste")
+                  chave = next(i for i, c in pc.itens.items() if c.tipo in ("Edit", "Document"))
+                  resultado = pc.desktop_action(chave, "escrever", "Olá, Douglas!")
+                  print(resultado)
+                  assert "Texto conferido" in resultado
+                  assert "A janela mudou" not in resultado
+                  pc.desktop_stop()
+                  pc.disponivel(True)
+                  assert app.janelas()
+                  assert "autorizada" in pc.compartilhar(app.selecionar(("notepad.exe",)))
+                  async def fluxo():
+                      enviados = []
+                      async def enviar(jpeg):
+                          quadro = types.Blob(data=jpeg, mime_type='image/jpeg')
+                          assert quadro.data[:2] == bytes([255,216])
+                          enviados.append(len(jpeg))
+                      tarefa = asyncio.create_task(pc.transmitir(enviar))
+                      await asyncio.sleep(4)
+                      print("Quadros JPEG na janela parada:", enviados)
+                      assert 1 <= len(enviados) <= 4
+                      pc.desktop_stop()
+                      total = len(enviados)
+                      await asyncio.sleep(1.5)
+                      assert len(enviados) == total
+                      tarefa.cancel()
+                      await asyncio.gather(tarefa,return_exceptions=True)
+                  asyncio.run(fluxo())
+                  print("Visão ao vivo com destino simulado OK")
+                  print("Bloco de Notas Windows OK")
+              finally:
+                  p.terminate()
+          '@ | Set-Content -Encoding utf8 "$env:RUNNER_TEMP/bloco.py"
+          python "$env:RUNNER_TEMP/bloco.py"
+      - name: Conferir código
+        if: always()
+        run: |
+          ruff check .
+          ruff format --diff .

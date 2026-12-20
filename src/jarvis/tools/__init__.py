@@ -193,6 +193,11 @@ class ToolRegistry:
                 )
         logger.info("ferramentas registradas: %s", ", ".join(self._tools))
 
+    @property
+    def desktop(self) -> DesktopTools:
+        """O monitor de vídeo usa o mesmo dono das ferramentas desta sessão de voz."""
+        return self._desktop
+
     def _outros_drives(self) -> bool:
         return permissoes.outros_drives(_ler_permissoes(self._permissoes_atuais))
 

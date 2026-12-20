@@ -331,10 +331,14 @@ class LiveAssistant:
                 logger.info("sessao iniciada, voz: %s", self.voice_label)
             self._marcar_conectado()
             self._notify_optional("on_state", "listening")
+            desktop = getattr(self.registry, "desktop", None)
+            if desktop is not None:
+                desktop.disponivel(True)
             try:
                 await self._run_tasks(session)
             finally:
-                CONTROLE.parar()
+                if desktop is not None:
+                    desktop.disponivel(False)
                 for task in list(self._tool_tasks):  # acoes da sessao que caiu
                     task.cancel()
 
@@ -350,6 +354,15 @@ class LiveAssistant:
             tasks.create_task(self._speak())
             tasks.create_task(self.voice.run())
             tasks.create_task(self._watch_reply())
+            desktop = getattr(self.registry, "desktop", None)
+            if desktop is not None:
+
+                async def enviar(jpeg: bytes) -> None:
+                    await session.send_realtime_input(
+                        video=types.Blob(data=jpeg, mime_type="image/jpeg")
+                    )
+
+                tasks.create_task(desktop.transmitir(enviar))
 
     # ------------------------------------------------------- tempo limite de resposta
     def _arm_reply_deadline(self) -> None:
@@ -431,7 +444,8 @@ class LiveAssistant:
                 if content and content.input_transcription and content.input_transcription.text:
                     user_text += content.input_transcription.text
                     if CONTROLE.estado()["ativo"] and re.search(
-                        r"\b(pare|parar agora|cancele|cancelar|interrompa|para o controle)\b",
+                        r"\b(pare|parar agora|cancele|cancelar|interrompa|"
+                        r"par[ae] (a vis[aã]o|o controle))\b",
                         user_text,
                         re.I,
                     ):

@@ -88,6 +88,32 @@
     box-shadow: 0 0 8px var(--estado); transition: background 0.4s, box-shadow 0.4s;
     flex: none;
   }
+  #visao-abrir { display:flex; align-items:center; gap:7px; height:32px; padding:0 10px; font-size:12px; }
+  #visao-abrir svg, #desktop-sessao[data-live="true"] #desktop-app { color:var(--primaria); }
+  #desktop-app { max-width:210px; overflow:hidden; text-overflow:ellipsis; }
+  #desktop-contador { color:var(--texto2); font-size:12px; }
+  #visao-dialogo {
+    box-sizing:border-box; width:min(490px,94vw); max-height:88vh; margin:auto; padding:24px;
+    border-radius:14px; background:var(--vidro-forte); color:var(--texto);
+    border:1px solid var(--linha); box-shadow:0 22px 80px #0009;
+    font:14px/1.5 "Segoe UI",sans-serif;
+  }
+  #visao-dialogo::backdrop { background:rgba(1,7,12,.74); }
+  #visao-dialogo h2 { font-size:21px; font-weight:600; margin:0; }
+  #visao-dialogo p { margin:9px 0 15px; }
+  #visao-dialogo .visao-barra { display:flex; align-items:center; justify-content:space-between; gap:8px; }
+  #visao-dialogo button { padding:7px 12px; border-radius:6px; font-weight:500; }
+  #visao-dialogo button:disabled { opacity:.43; cursor:default; }
+  #visao-dialogo #visao-iniciar { background:var(--primaria); color:#061419; font-weight:650; }
+  #visao-janela { display:block; box-sizing:border-box; width:100%; margin:7px 0 4px;
+    padding:11px; color:var(--texto); background:#0e1c24; border-radius:6px; border:1px solid var(--linha); }
+  #visao-dialogo #visao-res { font-size:13px; color:var(--primaria); min-height:20px; }
+  #visao-dialogo .visao-nota { font-size:13px; color:var(--texto2); }
+  #visao-aviso { position:absolute; z-index:8; top:56px; right:20px; background:var(--vidro-forte);
+    color:var(--texto); padding:10px 14px; font-size:13px; max-width:340px; border:1px solid var(--linha); }
+  @media(max-width: 960px) {
+    #topo #nome-visual, #topo #desktop-contador { display:none; }
+  }
   #desktop-sessao:not([hidden]) {
     display: flex; align-items: center; gap: 12px; padding: 4px 5px 4px 12px;
     border: 1px solid var(--primaria); border-radius: 8px; background: var(--vidro-forte);
@@ -629,8 +655,15 @@
   <span class="separador" aria-hidden="true"></span>
   <span id="nome-visual" class="rotulo"></span>
   <span class="espaco"></span>
+  <button type="button" id="visao-abrir" title="Escolher uma janela para o Gemini Live">
+    <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true">
+      <rect x="2" y="4" width="20" height="14" rx="2"/><path d="M8 21h8M12 18v3"/><circle cx="12" cy="11" r="3"/>
+    </svg>
+    Visão ao vivo
+  </button>
   <div id="desktop-sessao" hidden>
     <span id="desktop-app"></span>
+    <span id="desktop-contador" hidden></span>
     <time id="desktop-tempo"></time>
     <button type="button" id="desktop-parar" title="Interromper o controle da janela (Esc)">Parar · Esc</button>
   </div>
@@ -655,6 +688,24 @@
     <span>Trocar visual</span>
   </button>
 </header>
+<div id="visao-aviso" role="status" hidden></div>
+<dialog id="visao-dialogo" aria-labelledby="visao-titulo">
+  <h2 id="visao-titulo">Visão ao vivo</h2>
+  <p>Escolha uma janela para o Jarvis acompanhar enquanto vocês conversam.</p>
+  <label for="visao-janela">Janela do Windows</label>
+  <select id="visao-janela" disabled></select>
+  <p id="visao-res" role="status"></p>
+  <div class="visao-barra">
+    <button id="visao-atualizar" type="button">Atualizar lista</button>
+    <button id="visao-permissoes" type="button">Permissões</button>
+  </div>
+  <p class="visao-nota">Após sua confirmação, o Google Gemini receberá imagens da janela por até 10 minutos, no máximo uma por segundo. Isso usa a cota da API. Evite dados privados.</p>
+  <p class="visao-nota">Para encerrar, pressione Esc ou troque de janela.</p>
+  <div class="visao-barra">
+    <button id="visao-fechar" type="button">Cancelar</button>
+    <button id="visao-iniciar" type="button" disabled>Compartilhar janela</button>
+  </div>
+</dialog>
 
 <!-- HUD completo (hud: true) -->
 <div id="hud-completo" class="camada" hidden>
@@ -2118,7 +2169,7 @@
     if (typeof f !== "function") return Promise.resolve({ ok: false, mensagem: FORA_DO_APP });
     let timer = 0;
     const limite = new Promise((resolver) => {
-      timer = setTimeout(() => resolver({ ok: false, mensagem: "O Jarvis demorou demais para responder. Tente de novo." }), nome === "abrir_whatsapp" ? 95000 : LIMITE_API_MS);
+      timer = setTimeout(() => resolver({ ok: false, mensagem: "O Jarvis demorou demais para responder. Tente de novo." }), nome === "abrir_whatsapp" || nome === "desktop_iniciar" ? 115000 : LIMITE_API_MS);
     });
     let chamada;
     try {
@@ -2133,14 +2184,66 @@
       })
       .finally(() => clearTimeout(timer));
   }
-  // O painel mostra só o programa e o prazo. Nunca solicita captura ou cliques.
+  // A escolha usa apenas os identificadores temporários devolvidos pelo Python.
+  const visao = $("visao-dialogo"), janelaVisao = $("visao-janela");
+  const iniciarVisao = $("visao-iniciar"), resVisao = $("visao-res");
+  let pedidoVisao = 0, ultimoAviso = "", ocultarAviso;
+  async function atualizarVisao() {
+    const pedido = ++pedidoVisao;
+    resVisao.textContent = "Buscando janelas abertas…";
+    janelaVisao.replaceChildren();
+    iniciarVisao.disabled = janelaVisao.disabled = true;
+    const r = await api("desktop_janelas");
+    if (!visao.open || pedido !== pedidoVisao) return;
+    if (!r || !r.ok) {
+      resVisao.textContent = (r && r.mensagem) || "Falha ao listar janelas.";
+      return;
+    }
+    for (const j of r.janelas || []) {
+      janelaVisao.add(new Option(j.titulo + " · " + j.app, j.id));
+    }
+    const vazio = !janelaVisao.length;
+    iniciarVisao.disabled = janelaVisao.disabled = vazio;
+    resVisao.textContent = vazio ? "Abra uma janela compatível e atualize a lista." : "Só a janela escolhida será compartilhada.";
+  }
+  $("visao-abrir").addEventListener("click", () => { visao.showModal(); atualizarVisao(); });
+  $("visao-atualizar").addEventListener("click", atualizarVisao);
+  $("visao-fechar").addEventListener("click", () => visao.close());
+  $("visao-permissoes").addEventListener("click", () => {
+    visao.close(); abrirConfiguracao("permissoes");
+  });
+  iniciarVisao.addEventListener("click", async () => {
+    if (iniciarVisao.disabled || !janelaVisao.value) return;
+    const chave = janelaVisao.value;
+    iniciarVisao.disabled = true;
+    visao.close();
+    const r = await api("desktop_iniciar", chave);
+    if (r && r.ok) mostrarDesktop(r);
+    else avisarVisao((r && r.mensagem) || "Não foi possível compartilhar.");
+  });
+  function avisarVisao(mensagem) {
+    const nota = $("visao-aviso");
+    clearTimeout(ocultarAviso);
+    nota.textContent = mensagem;
+    nota.hidden = false;
+    ocultarAviso = setTimeout(() => { nota.hidden = true; }, 6500);
+  }
   const faixaDesktop = $("desktop-sessao");
   let revisaoDesktop = 0;
   function mostrarDesktop(r) {
     if (!r || !r.ok) return;
     faixaDesktop.hidden = !r.ativo;
-    if (!r.ativo) return;
-    $("desktop-app").textContent = r.app ? "Controle · " + r.app : "Aguardando autorização";
+    $("visao-abrir").hidden = !!r.ativo;
+    if (!r.ativo) {
+      if (r.aviso && ultimoAviso !== r.aviso) avisarVisao(r.aviso);
+      ultimoAviso = r.aviso || "";
+      return;
+    }
+    ultimoAviso = "";
+    faixaDesktop.dataset.live = String(!!r.ao_vivo);
+    $("desktop-app").textContent = r.app ? (r.ao_vivo ? "● Ao vivo · " : "Controle · ") + r.app : "Aguardando autorização";
+    $("desktop-contador").hidden = !r.ao_vivo;
+    $("desktop-contador").textContent = r.quadros ? r.quadros + (r.quadros === 1 ? " imagem" : " imagens") : "Conectando…";
     const s = Math.max(0, Number(r.segundos) || 0);
     $("desktop-tempo").textContent = s ? Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0") : "";
   }
@@ -2202,7 +2305,7 @@
     ],
     chaves: [
       { id: "apps", rotulo: "Abrir e fechar programas", descricao: "Abre, fecha e lista os programas pelo nome." },
-      { id: "desktop", rotulo: "Controlar janelas do Windows", descricao: "Leitura de controles por 2 minutos na janela autorizada. Cliques, digitação e imagens exigem confirmação. Esc interrompe o controle." },
+      { id: "desktop", rotulo: "Controlar janelas do Windows", descricao: "Autorize uma janela por 2 minutos ou a visão ao vivo por até 10 minutos. Imagens vão ao Gemini. Cliques e digitação pedem confirmação. Esc interrompe." },
       { id: "internet", rotulo: "Pesquisar e ler a internet", descricao: "Abre sites, pesquisa e lê o texto das páginas para resumir. Só leitura." },
       { id: "navegador", rotulo: "Controlar o navegador", descricao: "Navega, clica e preenche formulários numa janela que você vê. Enviar, comprar e apagar sempre pedem o seu sim. Não digita senhas." },
       { id: "whatsapp", rotulo: "Usar o WhatsApp", descricao: "Lê as mensagens, avisa o que chegou e responde pelo WhatsApp Web. Cada mensagem enviada pede o seu sim." },
