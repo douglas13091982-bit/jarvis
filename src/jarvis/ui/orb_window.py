@@ -60,7 +60,7 @@ def montar_config(settings: Settings | None = None) -> dict[str, Any]:
     Returns:
         ``{"visual": id, "primeiraVez": bool, "info": {...}, "config": {...},
         "precisaConfigurar": bool}``. Sem nada escolhido (nem no .env nem salvo), ``visual``
-        e ``preferencias.VISUAL_PADRAO`` (a Galaxia Neural) e ``primeiraVez`` e True; a janela
+        e ``preferencias.VISUAL_PADRAO`` (o Globo) e ``primeiraVez`` e True; a janela
         abre direto no visual e a pessoa troca pelo botao. ``config`` e o mesmo objeto de
         ``estado_config()`` (sem chaves); ``precisaConfigurar`` e True quando nao ha chave do
         Google em nenhuma fonte (a janela mostra o assistente de configuracao).

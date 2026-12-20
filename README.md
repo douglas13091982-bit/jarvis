@@ -112,7 +112,7 @@ de configuração. Você **não** precisa criar nem editar arquivo `.env`.
 
 ### Caminho 1 — Instalador para Windows (recomendado)
 
-> O instalador sai na página de [Releases do GitHub](https://github.com/mateusmirandaia/jarvis/releases)
+> O instalador sai na página de [Releases do GitHub](https://github.com/douglas13091982-bit/jarvis/releases)
 > quando a versão for publicada. Enquanto não houver um `Jarvis-Setup-<versão>.exe` lá, use o
 > caminho 2.
 
@@ -390,15 +390,15 @@ O que muda na prática:
 
 ## Visuais
 
-A janela do Jarvis tem **9 visuais**. Ele abre na **Galáxia Neural**; para usar outro,
+A janela do Jarvis tem **9 visuais**. Numa instalação nova ele abre no **Globo**; para usar outro,
 clique em **"Trocar visual"** (canto superior direito) ou em **Escolher visual** na engrenagem:
 aparece a tela **"Escolha o visual do Jarvis"**, com uma prévia animada de cada um. Clique no que
 preferir e ele fica salvo.
 
 | id | Nome | Como é |
 |---|---|---|
-| `galaxia` | Galáxia Neural (padrão) | Uma galáxia espiral de três braços (820 pontos) girando, que se fecha num cérebro com sinapses e impulsos brancos e depois se abre de novo em galáxia. |
-| `globo` | Globo | O orb original: uma esfera de partículas, simples e centralizada. |
+| `galaxia` | Galáxia Neural | Uma galáxia espiral de três braços (820 pontos) girando, que se fecha num cérebro com sinapses e impulsos brancos e depois se abre de novo em galáxia. |
+| `globo` | Globo (padrão) | Esfera azul de micropontos que gira e reage ao áudio. |
 | `cortex` | Córtex Neural | Um cérebro visto de cima, feito de neurônios ligados, com sinapses disparando. |
 | `reator` | Reator de Plasma | Núcleo de energia com anéis girando e raios elétricos. |
 | `holograma` | Holograma | Cabeça em fatias de ressonância, com uma linha de varredura. |
@@ -431,7 +431,7 @@ atualiza o Jarvis). Na engrenagem > **Sobre** há botões para abrir essas pasta
 | Logs do programa instalado (caminho 1) | `%APPDATA%\Jarvis\logs\jarvis.log` | — |
 | Logs pelo código (caminho 2) | `logs\jarvis.log`, na pasta do projeto | `logs/jarvis.log` |
 
-Apagar o `preferencias.json` faz o Jarvis voltar a abrir na Galáxia Neural com a voz padrão
+Apagar o `preferencias.json` faz o Jarvis voltar a abrir no Globo com a voz padrão
 (e com todas as permissões desligadas).
 
 Rodando pelo código (caminho 2), o log é **detalhado**: mostra o que o Google entendeu da sua
