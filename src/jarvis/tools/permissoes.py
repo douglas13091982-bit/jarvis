@@ -80,6 +80,7 @@ EXIGENCIAS: Mapping[str, tuple[str, Any] | None] = types.MappingProxyType(
         # programas
         "list_open_apps": (CHAVE_APPS, True),
         "open_app": (CHAVE_APPS, True),
+        "focus_app": (CHAVE_APPS, True),
         "close_app": (CHAVE_APPS, True),
         # internet
         "open_website": (CHAVE_INTERNET, True),
@@ -126,6 +127,7 @@ NOMES_AMIGAVEIS: Mapping[str, str] = types.MappingProxyType(
     {
         "list_open_apps": "ver os programas abertos",
         "open_app": "abrir programas",
+        "focus_app": "trazer janelas para a frente",
         "close_app": "fechar programas",
         "open_website": "abrir sites",
         "web_search": "pesquisar na internet",

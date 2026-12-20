@@ -52,6 +52,7 @@ CONTRATO: dict[str, tuple[str, Any] | None] = {
     "use_drive_for_memory": None,
     "list_open_apps": ("apps", True),
     "open_app": ("apps", True),
+    "focus_app": ("apps", True),
     "close_app": ("apps", True),
     "open_website": ("internet", True),
     "web_search": ("internet", True),

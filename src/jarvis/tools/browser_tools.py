@@ -302,6 +302,10 @@ class SessaoPlaywright:
         self._page.wait_for_timeout(300)
         return self._estado()
 
+    def processar_eventos(self) -> None:
+        """Atende as rotas e diálogos mesmo entre dois comandos de voz."""
+        self._page.wait_for_timeout(100)
+
     def fechar(self) -> None:
         for acao in (self._ctx.close, self._browser.close, self._pw.stop):
             try:
@@ -320,18 +324,36 @@ class ExecutorEmThread:
         )
         self._thread: threading.Thread | None = None
         self._lock = threading.Lock()
+        self._encerrando = False
 
     def _laco(self) -> None:
         sessao: Sessao | None = None
         while True:
-            item = self._fila.get()
+            # As rotas síncronas só avançam enquanto a thread está no Playwright.
+            # Bloquear em Queue.get aqui congelava a sincronização depois do QR.
+            processar = getattr(sessao, "processar_eventos", None)
+            if processar is None:
+                item = self._fila.get()
+            else:
+                try:
+                    item = self._fila.get_nowait()
+                except queue.Empty:
+                    try:
+                        processar()
+                    except Exception:
+                        logger.info("janela encerrada; próxima ação inicia outra sessão")
+                        sessao.fechar()
+                        sessao = None
+                    continue
             if item is None:
                 break
             funcao, caixa = item
             try:
-                if sessao is None:
-                    sessao = self._criar()
-                caixa["resultado"] = funcao(sessao)
+                if not caixa["cancelada"].is_set():
+                    if sessao is None:
+                        sessao = self._criar()
+                    if not caixa["cancelada"].is_set():
+                        caixa["resultado"] = funcao(sessao)
             except BaseException as erro:  # noqa: BLE001 - entregue a quem chamou
                 caixa["erro"] = erro
             finally:
@@ -341,24 +363,32 @@ class ExecutorEmThread:
 
     def executar(self, funcao: Callable[[Sessao], Any], timeout_s: float = 60.0) -> Any:
         with self._lock:
+            if self._encerrando and self._thread is not None and self._thread.is_alive():
+                raise ErroNavegador("A janela está fechando. Tente de novo em instantes.")
             if self._thread is None or not self._thread.is_alive():
+                self._encerrando = False
                 self._thread = threading.Thread(
                     target=self._laco, name="jarvis-navegador", daemon=True
                 )
                 self._thread.start()
-        caixa: dict[str, Any] = {"pronto": threading.Event()}
-        self._fila.put((funcao, caixa))
+            caixa = {"pronto": threading.Event(), "cancelada": threading.Event()}
+            self._fila.put((funcao, caixa))
         if not caixa["pronto"].wait(timeout_s):
+            caixa["cancelada"].set()
             raise ErroNavegador("O navegador demorou demais para responder.")
         if "erro" in caixa:
             raise caixa["erro"]
         return caixa["resultado"]
 
     def fechar(self) -> None:
-        if self._thread is not None and self._thread.is_alive():
-            self._fila.put(None)
-            self._thread.join(timeout=10)
-        self._thread = None
+        with self._lock:
+            thread = self._thread
+            if thread is None or not thread.is_alive():
+                return
+            if not self._encerrando:
+                self._encerrando = True
+                self._fila.put(None)
+        thread.join(timeout=10)
 
 
 # ---------------------------------------------------------------- formatar para a IA

@@ -2102,7 +2102,7 @@
     if (typeof f !== "function") return Promise.resolve({ ok: false, mensagem: FORA_DO_APP });
     let timer = 0;
     const limite = new Promise((resolver) => {
-      timer = setTimeout(() => resolver({ ok: false, mensagem: "O Jarvis demorou demais para responder. Tente de novo." }), LIMITE_API_MS);
+      timer = setTimeout(() => resolver({ ok: false, mensagem: "O Jarvis demorou demais para responder. Tente de novo." }), nome === "abrir_whatsapp" ? 95000 : LIMITE_API_MS);
     });
     let chamada;
     try {
@@ -2751,6 +2751,23 @@
       if (c.acao === "alternar") {
         const b = document.createElement("button"); b.type = "button"; b.className = "botao" + (c.estado === "ligado" ? "" : " primario");
         b.textContent = c.estado === "ligado" ? "Desligar" : "Ligar";
+        if (c.id === "whatsapp" && c.estado === "ligado") {
+          e.textContent = "● Permissão ligada";
+          const abrir = document.createElement("button");
+          abrir.type = "button"; abrir.className = "botao primario";
+          abrir.textContent = "Abrir ou verificar WhatsApp";
+          abrir.addEventListener("click", async () => {
+            abrir.disabled = true;
+            abrir.textContent = "Abrindo…";
+            cn.res.textContent = "Aguarde a janela do WhatsApp Web.";
+            const resultado = await api("abrir_whatsapp");
+            if (!abrir.isConnected) return;
+            cn.res.textContent = resultado.mensagem || "Não consegui verificar a conexão.";
+            abrir.textContent = "Abrir ou verificar WhatsApp";
+            abrir.disabled = false;
+          });
+          card.appendChild(abrir);
+        }
         b.addEventListener("click", () => alternarConexao(c.id, c.estado !== "ligado"));
         card.appendChild(b);
       } else if (c.acao === "memoria") {

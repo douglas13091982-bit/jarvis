@@ -576,7 +576,7 @@ class LiveAssistant:
         inicio = time.monotonic()
         try:
             args = dict(args)
-            if self._detalhado:
+            if self._detalhado and not name.startswith("whatsapp_"):
                 logger.info("acao pedida: %s %s", name, _curto(repr(args), 200))
             result = await asyncio.wait_for(
                 asyncio.to_thread(func, **args),
@@ -591,7 +591,7 @@ class LiveAssistant:
             self._notify_tool(name, ok=False)
             return friendly_message(error)
         # O safe_tool transforma excecao das ferramentas em texto "ERRO: ...".
-        if self._detalhado:
+        if self._detalhado and not name.startswith("whatsapp_"):
             logger.info(
                 "acao %s terminou em %.2f s: %r",
                 name,
@@ -651,6 +651,8 @@ class LiveAssistant:
 
 def _linha_de_acao(name: str, args: Any, result: Any) -> str:
     """Linha curta da acao para o terminal (o texto inteiro de um arquivo lido nao vai)."""
+    if name.startswith("whatsapp_"):
+        return f"  [ação] {name} (conteúdo privado)"
     linha = f"  [ação] {name}({args or ''}) -> {result}"
     if len(linha) > TERMINAL_MAX_CHARS:
         linha = linha[:TERMINAL_MAX_CHARS] + " …(cortado)"

@@ -381,8 +381,23 @@ def test_api_expoe_exatamente_os_metodos_do_contrato() -> None:
     api = _api()
     publicos = sorted(nome for nome in dir(api) if not nome.startswith("_"))
     assert publicos == sorted(METODOS_PUBLICOS)
-    assert len(METODOS_PUBLICOS) == 25
+    assert len(METODOS_PUBLICOS) == 26
     assert all(nome.startswith("_") for nome in vars(api))
+
+
+def test_painel_whatsapp_exige_permissao(monkeypatch: pytest.MonkeyPatch) -> None:
+    from jarvis.tools.whatsapp_tools import WhatsAppTools
+
+    api = _api()
+    estado = {"whatsapp": False}
+    chamadas = []
+    monkeypatch.setattr(preferencias, "carregar_permissoes", lambda: estado)
+    monkeypatch.setattr(
+        WhatsAppTools, "whatsapp_open", lambda self: chamadas.append(True) or "WhatsApp conectado"
+    )
+    assert not api.abrir_whatsapp()["ok"] and not chamadas
+    estado["whatsapp"] = True
+    assert api.abrir_whatsapp()["ok"] and chamadas == [True]
 
 
 def test_estado_config_sem_chave(pastas: dict[str, Path]) -> None:
@@ -398,7 +413,7 @@ def test_estado_config_sem_chave(pastas: dict[str, Path]) -> None:
         "chave_final": "",
     }
     assert estado["fonte_voz"] == "google"
-    assert estado["versao"] == "0.12.2"
+    assert estado["versao"] == "0.13.0"
     assert estado["pasta_config"] == str(pastas["usuario"])
     assert [v["id"] for v in estado["vozes"]] == list(vozes.IDS)
     assert set(estado) >= {

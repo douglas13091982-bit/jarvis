@@ -155,8 +155,11 @@ class ToolRegistry:
 
         self._navegador = BrowserTools(confirm=confirmar)
         atexit.register(self._navegador.fechar_tudo)
-        self._whatsapp = WhatsAppTools(confirm=confirmar)
-        atexit.register(self._whatsapp.fechar_tudo)
+        self._whatsapp = WhatsAppTools(
+            confirm=confirmar,
+            permitido=lambda: permissoes.permitido("whatsapp_open", self.permissoes()),
+            prazo_s=settings.delete_timeout_s,
+        )
         providers: tuple[Any, ...] = (
             SystemTools(),
             MemoryTools(confirm=confirmar),

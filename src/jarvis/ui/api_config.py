@@ -54,6 +54,7 @@ PASTAS: tuple[str, ...] = ("pasta_config", "pasta_logs")
 # Nomes exatos do contrato (um teste garante que sao os unicos metodos publicos).
 METODOS_PUBLICOS: tuple[str, ...] = (
     "abrir_link",
+    "abrir_whatsapp",
     "amostra_voz",
     "aplicar_configuracao",
     "concluir_configuracao",
@@ -448,7 +449,8 @@ class ApiJs:
                 "nome": "WhatsApp (pelo WhatsApp Web)",
                 "descricao": (
                     "Lê, avisa das mensagens novas e responde. Cada envio pede o seu sim. "
-                    "Depois de ligar, diga: “Jarvis, abre o WhatsApp” e leia o QR code uma vez."
+                    "Use o botão ou diga “Jarvis, abre o WhatsApp”. Se aparecer um QR code, "
+                    "leia com o celular e clique de novo para verificar."
                 ),
                 "estado": "ligado" if perms.get("whatsapp") is True else "desligado",
                 "acao": "alternar",
@@ -466,6 +468,19 @@ class ApiJs:
                 }
             )
         return {"ok": True, "mensagem": "", "cartoes": cartoes}
+
+    @_seguro(_falha)
+    def abrir_whatsapp(self) -> dict[str, Any]:
+        """Abre a mesma janela da voz, sem dar à página acesso a mensagens."""
+        from jarvis.tools.whatsapp_tools import WhatsAppTools
+
+        def permitido() -> bool:
+            return permissoes.permitido("whatsapp_open", preferencias.carregar_permissoes())
+
+        if not permitido():
+            return {"ok": False, "mensagem": "Ligue a permissão do WhatsApp primeiro."}
+        mensagem = WhatsAppTools(permitido=permitido).whatsapp_open()
+        return {"ok": mensagem.startswith("WhatsApp conectado"), "mensagem": mensagem}
 
     def _alternar_conexao(self, ident: object, ligado: bool) -> dict[str, Any]:
         chave = CONEXOES_ALTERNAVEIS.get(ident) if isinstance(ident, str) else None

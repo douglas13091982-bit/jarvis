@@ -146,6 +146,24 @@ def _processo_do_app_moderno(user32: Any, hwnd: int, pid_moldura: int, names: di
     return achado[0] if achado else APP_MODERNO
 
 
+def focus_window(hwnd: int) -> bool:
+    """Restaura uma janela minimizada e verifica se o Windows deu foco a ela."""
+    if not IS_WINDOWS:
+        return False
+    import ctypes
+    from ctypes import wintypes
+
+    user32 = ctypes.windll.user32
+    handle = wintypes.HWND(hwnd)
+    if not user32.IsWindow(handle):
+        return False
+    if user32.IsIconic(handle):
+        user32.ShowWindowAsync(handle, 9)  # SW_RESTORE
+    user32.SetForegroundWindow(handle)
+    user32.GetForegroundWindow.restype = wintypes.HWND
+    return user32.GetForegroundWindow() == hwnd
+
+
 def close_window(hwnd: int) -> None:
     """Pede para a janela fechar (equivale a clicar no X; o app pode perguntar se quer salvar).
 

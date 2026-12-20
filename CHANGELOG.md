@@ -8,6 +8,20 @@ em [docs/DIARIO.md](docs/DIARIO.md).
 
 ## [Não publicado]
 
+### Assistente no Windows e WhatsApp
+
+- Em **Configurações → Conexões**, ligue a permissão e escolha **Abrir ou verificar WhatsApp**.
+  O botão e a voz usam o mesmo WhatsApp Web em uma janela separada. Se aparecer um QR,
+  leia pelo celular e clique novamente para verificar a conexão.
+- “Jarvis, abra a conversa com Ana” mostra a conversa sem narrar o conteúdo. Abrir pode
+  marcar a conversa como lida. “Mande pelo WhatsApp para Ana que chego às seis” pede
+  confirmação com o nome e o texto. Confira os dois antes de clicar em **Sim**.
+- O navegador continua processando eventos entre comandos. Se a janela fechar, o
+  próximo pedido pode recriá-la. O envio preserva rascunhos, confere a conversa e
+  não repete uma tentativa sem confirmação. A verificação é visual, sem garantia de entrega.
+- Com a permissão de programas, “Volte para o Excel” restaura a janela. Havendo
+  várias, diga parte do título para escolher. A voz pode executar pedidos em sequência.
+
 ### Corrigido
 
 - WhatsApp: o Jarvis às vezes abria o aplicativo do WhatsApp ou o site no navegador comum

@@ -15,16 +15,18 @@ Os seletores do WhatsApp Web ficam todos em ``SELETORES``: se o site mudar, e so
 
 from __future__ import annotations
 
+import atexit
 import logging
 import re
 import threading
+import time
 import unicodedata
 from collections.abc import Callable
 from typing import Any, Protocol
 from urllib.parse import urlsplit
 
 from jarvis.tools import web_read
-from jarvis.tools.browser_tools import ExecutorEmThread
+from jarvis.tools.browser_tools import ErroNavegador, ExecutorEmThread
 
 logger = logging.getLogger(__name__)
 
@@ -35,6 +37,11 @@ MSG_SEM_PLAYWRIGHT = (
     "O módulo de navegação ainda não está instalado neste computador. "
     "Para instalar: python -m pip install playwright (o Jarvis usa o Edge que já existe)."
 )
+MSG_CARREGANDO = (
+    "O WhatsApp ainda está carregando ou sem conexão. Deixei a janela aberta. "
+    "Confira a internet e peça para abrir de novo em alguns instantes."
+)
+MSG_MUDOU = "A conversa mudou. Confira a janela antes de pedir um novo envio."
 MSG_QR = (
     "O WhatsApp Web ainda não está conectado. Na janela que abriu, aparece um QR code: no "
     "celular, abra o WhatsApp, vá em Aparelhos conectados, toque em Conectar um aparelho e "
@@ -55,10 +62,13 @@ LIMITE_MAX = 30
 # Tudo o que depende do HTML do WhatsApp Web fica aqui (e no JavaScript logo abaixo).
 SELETORES: dict[str, str] = {
     "lista": "#pane-side",
-    "qr": "canvas[aria-label], div[data-ref]",
+    "qr": (
+        'canvas[aria-label*="QR" i], [data-ref] canvas, '
+        '[data-testid="qrcode"], [data-testid="qrcode"] canvas'
+    ),
     "busca": "#side div[contenteditable='true']",
-    "linhas": "#pane-side [role='listitem'], #pane-side [role='row']",
-    "caixa": "footer div[contenteditable='true']",
+    "linhas": "#pane-side :is([role='listitem'], [role='row'], [role='listcell'])",
+    "caixa": "#main footer div[contenteditable='true']",
     "titulo": "#main header span[title]",
     "saidas": "#main .message-out",
 }
@@ -66,8 +76,8 @@ SELETORES: dict[str, str] = {
 _JS_LINHAS = """
 (seletor) => {
   const todas = Array.from(document.querySelectorAll(seletor));
-  const linhas = todas.filter(l => !todas.some(o => o !== l && o.contains(l)));
-  return linhas.map((el, i) => {
+  const linhas = todas.filter(l => !l.parentElement.closest(seletor) && l.getClientRects().length);
+  return linhas.map(el => {
     const t = el.querySelector('span[title]');
     const folhas = Array.from(el.querySelectorAll('span, div')).filter(n => !n.querySelector('*'))
       .map(n => (n.innerText || '').trim()).filter(Boolean);
@@ -83,7 +93,8 @@ _JS_LINHAS = """
     const previa = partes.filter(p => p !== nome && !/^\\d{1,2}:\\d{2}$/.test(p) &&
       !/^(hoje|ontem|today|yesterday)$/i.test(p) && !/^\\d{1,3}$/.test(p) &&
       !/^\\d{1,2}\\/\\d{1,2}\\/\\d{2,4}$/.test(p))[0] || '';
-    return {indice: i, nome: nome.trim(), nao_lidas: nao, previa: previa.slice(0, 120)};
+    return {indice: todas.indexOf(el), nome: nome.trim(),
+            nao_lidas: nao, previa: previa.slice(0, 120)};
   });
 }
 """
@@ -107,7 +118,9 @@ _JS_ULTIMA_SAIDA = """
 () => {
   const s = Array.from(document.querySelectorAll('#main .message-out'));
   const u = s[s.length - 1];
-  return {total: s.length, texto: u ? (u.innerText || '').trim() : ''};
+  const txt = u && u.querySelector('span.selectable-text');
+  return {total: s.length, texto: txt ? txt.innerText.trim() : '',
+          id: u?.closest('[data-id]')?.getAttribute('data-id') || null};
 }
 """
 
@@ -258,6 +271,7 @@ class SessaoWhatsAppWeb:
                     "user_data_dir": str(pasta_perfil),
                     "headless": headless,
                     "locale": "pt-BR",
+                    "timeout": 12000,
                     "accept_downloads": False,
                     "viewport": {"width": 1280, "height": 860},
                     "ignore_default_args": ["--enable-automation"],
@@ -282,8 +296,9 @@ class SessaoWhatsAppWeb:
                 + " Se o problema continuar, veja o arquivo de log na aba Sobre."
             )
         self._ctx.route("**/*", self._rota)
-        self._ctx.on("page", self._nova_aba)
         self._page = self._ctx.pages[0] if self._ctx.pages else self._ctx.new_page()
+        self._ctx.on("page", self._nova_aba)
+        self._page.set_default_timeout(8000)
         self._page.on("dialog", lambda d: d.dismiss())
 
     # --- protecoes
@@ -291,7 +306,7 @@ class SessaoWhatsAppWeb:
         if self._permitir(rota.request.url):
             rota.continue_()
         else:
-            logger.warning("pedido bloqueado no WhatsApp Web: %s", rota.request.url[:80])
+            logger.debug("pedido externo bloqueado no WhatsApp Web")
             rota.abort("blockedbyclient")
 
     def _nova_aba(self, pagina: Any) -> None:
@@ -303,19 +318,30 @@ class SessaoWhatsAppWeb:
                 logger.debug("erro ao fechar aba extra", exc_info=True)
 
     # --- estado
+    def processar_eventos(self) -> None:
+        """Mantém o pareamento ativo mesmo quando o assistente não está falando."""
+        self._page.wait_for_timeout(100)
+
     def _logado(self) -> bool:
-        return self._page.locator(SELETORES["lista"]).count() > 0
+        return self._page.locator(SELETORES["lista"]).first.is_visible()
 
     def abrir(self) -> bool:
-        """Abre o WhatsApp Web. True = conectado; False = esta mostrando o QR code."""
-        if not self._page.url.startswith(self._url.rstrip("/")):
-            self._page.goto(self._url, wait_until="domcontentloaded", timeout=45000)
-        junto = f"{SELETORES['lista']}, {SELETORES['qr']}"
+        """True quando a lista aparece, False apenas quando há um QR visível."""
         try:
-            self._page.wait_for_selector(junto, timeout=30000)
-        except Exception:  # noqa: BLE001 - tempo esgotado: confere o que da
-            logger.info("WhatsApp Web demorou a carregar", exc_info=True)
-        return self._logado()
+            self._page.bring_to_front()
+            if self._page.url.split("?", 1)[0].split("#", 1)[0] != self._url:
+                self._page.goto(self._url, wait_until="domcontentloaded", timeout=20000)
+            pronto = f":is({SELETORES['lista']}, {SELETORES['qr']}):visible"
+            self._page.locator(pronto).first.wait_for(state="visible", timeout=25000)
+            if self._logado():
+                return True
+            if self._page.locator(f":is({SELETORES['qr']}):visible").count():
+                return False
+        except Exception as erro:
+            if self._page.is_closed():
+                raise ErroWhatsApp("A janela foi fechada. Peça para abrir de novo.") from erro
+            logger.info("WhatsApp aguardando conexão: %s", type(erro).__name__)
+        raise ErroWhatsApp(MSG_CARREGANDO)
 
     def _exigir_login(self) -> None:
         if not self._logado() and not self.abrir():
@@ -355,31 +381,67 @@ class SessaoWhatsAppWeb:
         if status != "ok":
             self._limpar_busca()
             return status, [titulos[i] for i in indices]
+        escolhido = titulos[indices[0]]
         alvo = self._page.locator(SELETORES["linhas"]).nth(linhas[indices[0]]["indice"])
-        alvo.click()
-        self._page.wait_for_timeout(700)
-        self._limpar_busca()
-        return "ok", [self.titulo_aberto() or titulos[indices[0]]]
+        try:
+            # A lista pode mudar de ordem enquanto chegam mensagens.
+            linha = alvo.element_handle(timeout=3000)
+            if not linha or linha.eval_on_selector("span[title]", "el => el.title") != escolhido:
+                raise ErroWhatsApp(MSG_MUDOU)
+            linha.click(timeout=3000)
+            self._page.wait_for_function(
+                "([s, n]) => document.querySelector(s)?.title?.trim() === n",
+                arg=[SELETORES["titulo"], escolhido],
+                timeout=8000,
+            )
+        except Exception as erro:
+            raise ErroWhatsApp("Não consegui confirmar a conversa. Tente de novo.") from erro
+        finally:
+            self._limpar_busca()
+        if self.titulo_aberto() != escolhido:
+            raise ErroWhatsApp(MSG_MUDOU)
+        return "ok", [escolhido]
 
     def _limpar_busca(self) -> None:
         try:
-            self._page.keyboard.press("Escape")
+            busca = self._page.locator(SELETORES["busca"]).first
+            if busca.is_visible() and busca.inner_text().strip():
+                busca.fill("", timeout=2000)
         except Exception:  # noqa: BLE001
             logger.debug("erro ao limpar a busca", exc_info=True)
 
-    def enviar(self, texto: str) -> bool:
+    def enviar(
+        self, texto: str, aprovado: str = "", autorizado: Callable[[], bool] | None = None
+    ) -> bool:
         """Escreve na conversa ABERTA e aperta Enter. True se a mensagem apareceu enviada."""
         self._exigir_login()
+        destino = self.titulo_aberto()
+        if not destino or (aprovado and aprovado != destino):
+            raise ErroWhatsApp(MSG_MUDOU)
         antes = self._page.evaluate(_JS_ULTIMA_SAIDA)
-        caixa = self._page.locator(SELETORES["caixa"]).first
-        caixa.click()
-        self._page.keyboard.insert_text(texto)
-        self._page.keyboard.press("Enter")
-        for _ in range(10):
-            self._page.wait_for_timeout(400)
-            agora = self._page.evaluate(_JS_ULTIMA_SAIDA)
-            if agora["total"] > antes["total"] and texto[:20] in agora["texto"]:
-                return True
+        caixa = self._page.locator(SELETORES["caixa"]).first.element_handle(timeout=4000)
+        if not caixa or self.titulo_aberto() != destino:
+            raise ErroWhatsApp(MSG_MUDOU)
+        if caixa.inner_text().strip():
+            raise ErroWhatsApp("Já existe um rascunho nessa conversa. Não alterei nem enviei.")
+        caixa.fill(texto, timeout=3000)
+        if self.titulo_aberto() != destino or caixa.inner_text().strip() != texto:
+            raise ErroWhatsApp("A conversa ou o texto mudou. Confira o rascunho. Não enviei.")
+        if autorizado and not autorizado():
+            raise ErroWhatsApp("Autorização expirada. Confira o rascunho. Não enviei.")
+        # Uma única tentativa. Nunca repetir Enter se o WhatsApp demorar a responder.
+        try:
+            caixa.press("Enter", timeout=3000)
+            for _ in range(10):
+                self._page.wait_for_timeout(400)
+                if self.titulo_aberto() != destino:
+                    return False
+                agora = self._page.evaluate(_JS_ULTIMA_SAIDA)
+                novo_id = agora["id"] and agora["id"] != antes["id"]
+                if (novo_id or agora["total"] > antes["total"]) and agora["texto"] == texto:
+                    return True
+        except Exception:
+            logger.info("WhatsApp interrompido durante a verificação do envio")
         return False
 
     def fechar(self) -> None:
@@ -388,6 +450,12 @@ class SessaoWhatsAppWeb:
                 acao()
             except Exception:  # noqa: BLE001
                 logger.debug("erro ao fechar o WhatsApp Web", exc_info=True)
+
+
+# Um único perfil por processo, inclusive após reiniciar a voz ou abrir pelo painel.
+_EXECUTOR = ExecutorEmThread(SessaoWhatsAppWeb)  # type: ignore[arg-type]
+atexit.register(_EXECUTOR.fechar)
+_CONFIRMANDO = threading.Lock()
 
 
 # ---------------------------------------------------------------- ferramentas
@@ -405,6 +473,8 @@ class WhatsAppTools:
         self,
         confirm: Callable[[str, str], bool] | None = None,
         executor: Any = None,
+        permitido: Callable[[], bool] | None = None,
+        prazo_s: float = 120.0,
     ) -> None:
         """Cria as ferramentas.
 
@@ -413,15 +483,25 @@ class WhatsAppTools:
             executor: quem roda a sessao (injetavel em testes). None = Playwright real.
         """
         self._confirm = confirm
-        self._executor = executor or ExecutorEmThread(SessaoWhatsAppWeb)  # type: ignore[arg-type]
-        self._confirmando = threading.Lock()
+        self._executor = executor or _EXECUTOR
+        self._confirmando = _CONFIRMANDO
+        self._permitido = permitido or (lambda: True)
+        self._prazo_s = prazo_s
 
     def fechar_tudo(self) -> None:
         """Fecha a janela do WhatsApp (chamado ao encerrar o Jarvis)."""
         self._executor.fechar()
 
     def _rodar(self, funcao: Callable[[Sessao], Any], timeout_s: float = 90.0) -> Any:
-        return self._executor.executar(funcao, timeout_s)
+        def executar(sessao: Sessao) -> Any:
+            if not self._permitido():
+                raise ErroWhatsApp("WhatsApp desligado nas permissões do Jarvis.")
+            return funcao(sessao)
+
+        try:
+            return self._executor.executar(executar, timeout_s)
+        except ErroNavegador as erro:
+            raise ErroWhatsApp(str(erro)) from erro
 
     def _perguntar(self, mensagem: str) -> bool:
         """Janela Sim/Nao. Sem confirm configurado ou ja ha uma janela aberta: nao."""
@@ -435,13 +515,28 @@ class WhatsAppTools:
             self._confirmando.release()
 
     @web_read.limite_resposta(5000)
-    def whatsapp_open(self) -> str:
+    def whatsapp_open(self, contact: str = "") -> str:
         """Abre o WhatsApp Web numa janela que o senhor ve (a conta fica conectada depois).
 
         Na primeira vez mostra um QR code para ler com o celular. Use quando o senhor pedir
         para abrir ou conectar o WhatsApp.
+
+        Args:
+            contact: conversa para mostrar sem ler em voz alta. Vazio abre só o WhatsApp.
         """
         try:
+            nome = limpar_mensagem(contact, 80)
+            if nome:
+
+                def mostrar(s: Sessao) -> tuple[str, list[str]]:
+                    if not s.abrir():
+                        raise ErroWhatsApp(MSG_QR)
+                    return s.abrir_conversa(nome)
+
+                status, nomes = self._rodar(mostrar)
+                if status != "ok":
+                    return _msg_contato(status, nome, nomes)
+                return f"Conversa com {nomes[0]} aberta, senhor."
             logado = self._rodar(lambda s: s.abrir())
         except ErroWhatsApp as erro:
             return str(erro)
@@ -503,6 +598,7 @@ class WhatsAppTools:
         """
         nome = limpar_mensagem(contact, 80)
         texto = limpar_mensagem(message, TEXTO_MAX)
+        prazo = time.monotonic() + self._prazo_s - 10
         if not nome:
             return MSG_FALTA_CONTATO
         if not texto:
@@ -510,7 +606,7 @@ class WhatsAppTools:
         if len(str(message).strip()) > TEXTO_MAX:
             return f"A mensagem passa de {TEXTO_MAX} letras. Peça uma versão mais curta."
         try:
-            status, nomes = self._rodar(lambda s: s.abrir_conversa(nome))
+            status, nomes, original = self._rodar(lambda s: (*s.abrir_conversa(nome), s))
         except ErroWhatsApp as erro:
             return str(erro)
         if status != "ok":
@@ -520,18 +616,28 @@ class WhatsAppTools:
             f"Enviar esta mensagem no WhatsApp para:\n{destino}\n\n"
             f"Mensagem:\n{texto}\n\nPosso enviar?"
         )
+        if time.monotonic() >= prazo or not self._permitido():
+            return "O pedido expirou ou o WhatsApp foi desligado. Não enviei."
         if not self._perguntar(pergunta):
             logger.info("envio no WhatsApp recusado ou sem resposta")
             return "O senhor não autorizou, então não enviei nada."
 
         def enviar(s: Sessao) -> bool | None:
             # A conversa aberta ainda e a que o senhor aprovou? Senao, nao envia.
-            if s.titulo_aberto() != destino:
+            if s is not original or s.titulo_aberto() != destino:
                 return None
+            if time.monotonic() >= prazo:
+                raise ErroWhatsApp("O pedido expirou. Não enviei.")
+            if isinstance(s, SessaoWhatsAppWeb):
+                return s.enviar(
+                    texto, destino, lambda: self._permitido() and time.monotonic() < prazo
+                )
             return s.enviar(texto)
 
         try:
-            resultado = self._rodar(enviar)
+            if time.monotonic() >= prazo:
+                return "O pedido expirou. Não enviei."
+            resultado = self._rodar(enviar, prazo - time.monotonic() + 8)
         except ErroWhatsApp as erro:
             return str(erro)
         if resultado is None:

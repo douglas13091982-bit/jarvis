@@ -42,6 +42,18 @@ APPS: dict[str, tuple[str | None, tuple[str, ...]]] = {
 }
 APP_NAMES: tuple[str, ...] = tuple(APPS)
 
+APELIDOS = {
+    "google chrome": "chrome",
+    "microsoft edge": "edge",
+    "notepad": "bloco de notas",
+    "explorador": "explorador de arquivos",
+    "windows explorer": "explorador de arquivos",
+    "microsoft word": "word",
+    "microsoft excel": "excel",
+    "power point": "powerpoint",
+    "visual studio code": "vs code",
+}
+
 BROWSERS: frozenset[str] = frozenset(
     {"chrome.exe", "msedge.exe", "firefox.exe", "brave.exe", "opera.exe"}
 )
@@ -329,7 +341,7 @@ def find_shortcut(nome: str, atalhos: list[Shortcut]) -> Shortcut | list[Shortcu
 class AppTools:
     """Abre e fecha aplicativos pelo nome, nunca por caminho, nunca processos do sistema."""
 
-    TOOL_NAMES: tuple[str, ...] = ("list_open_apps", "open_app", "close_app")
+    TOOL_NAMES: tuple[str, ...] = ("list_open_apps", "open_app", "focus_app", "close_app")
 
     def __init__(self, start_menu: list[Path] | None = None) -> None:
         """Cria as ferramentas de apps.
@@ -354,6 +366,43 @@ class AppTools:
             return "Nao encontrei janelas abertas (ou nao estou no Windows)."
         return " | ".join(f"{w.process}: {w.title[:60]}" for w in apps[:25])
 
+    def focus_app(self, nome: str) -> str:
+        """Traz para frente um programa já aberto, sem iniciar outra cópia.
+
+        Args:
+            nome: programa ou trecho do título da janela que o senhor quer ver.
+        """
+        if net_guard.menciona_whatsapp(nome):
+            return net_guard.MSG_USE_WHATSAPP
+        if not windows.IS_WINDOWS:
+            return ONLY_WINDOWS
+        key = normalize(str(nome)).removesuffix(".exe").strip()
+        key = APELIDOS.get(key, key)
+        if len(key.replace(" ", "")) < MIN_NAME_CHARS:
+            return MSG_NOME_CURTO
+        if is_blocked_name(key):
+            return MSG_BLOQUEADO
+        processos = APPS.get(key, (None, ()))[1]
+        abertas = [
+            w
+            for w in self._windows()
+            if w.process.lower() not in PROTECTED_PROCESSES and not is_blocked_name(w.process)
+        ]
+        encontradas = [
+            w for w in abertas if w.process.lower() in processos or _stem(w.process) == key
+        ]
+        if not encontradas:
+            encontradas = [w for w in abertas if _contem_frase(w.title, key)]
+        if not encontradas:
+            return f"Não encontrei uma janela aberta de {nome}."
+        if len(encontradas) > 1:
+            titulos = " | ".join(w.title[:60] for w in encontradas[:5])
+            return f"Qual janela o senhor quer ver? {titulos}"
+        janela = encontradas[0]
+        if not windows.focus_window(janela.hwnd):
+            return "O Windows não me deixou colocar essa janela em primeiro plano."
+        return f"Em primeiro plano: {janela.title[:80]}."
+
     def open_app(self, nome: str) -> str:
         """Abre um aplicativo pelo nome (ex.: calculadora, chrome, word, excel, spotify) ou
         pelo nome que aparece no Menu Iniciar do Windows.
@@ -371,6 +420,7 @@ class AppTools:
             logger.warning("abertura por caminho recusada: %s", texto)
             return MSG_CAMINHO
         key = key.removesuffix(".exe").strip()
+        key = APELIDOS.get(key, key)
         if is_blocked_name(key):
             logger.warning("app bloqueado recusado: %s", texto)
             return MSG_BLOQUEADO
@@ -386,7 +436,7 @@ class AppTools:
                 return f"{texto} aberto."
             except OSError:
                 logger.info("app conhecido %s nao abriu pelo nome; tentando o Menu Iniciar", key)
-        return self._abrir_atalho(texto, key)
+        return self._abrir_atalho(texto, normalize(texto).removesuffix(".exe").strip())
 
     def _abrir_atalho(self, texto: str, key: str) -> str:
         achado = find_shortcut(key, list_shortcuts(self._start_menu))

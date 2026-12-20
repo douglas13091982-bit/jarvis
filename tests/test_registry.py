@@ -22,6 +22,7 @@ EXPECTED_NAMES = [
     # apps
     "list_open_apps",
     "open_app",
+    "focus_app",
     "close_app",
     # web
     "open_website",
