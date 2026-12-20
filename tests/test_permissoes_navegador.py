@@ -226,3 +226,31 @@ def test_assistente_enter_no_passo_permissoes_avanca(abrir: Any, pastas: dict[st
     m.pg.keyboard.press("Enter")
     assert m.texto("assist-passo") == "Passo 6 de 6"
     _sem_erros(m)
+
+
+def test_abas_conexoes_e_memoria_funcionam_na_tela(abrir: Any, pastas: dict[str, Path]) -> None:
+    _configurar(pastas)
+    m = abrir()
+    assert m.ate("document.getElementById('pilula-texto').textContent !== ''")
+    m.pg.click("#btn-config")
+    # Conexoes: WhatsApp liga e desliga; o que ainda nao existe aparece como "Em breve"
+    m.pg.click("#cfg-aba-conexoes")
+    assert m.ate("document.querySelectorAll('#cfg-con-lista .conexao').length === 7")
+    texto = m.texto("cfg-con-lista")
+    assert "Instagram Business" in texto and "Em breve" in texto and "WhatsApp" in texto
+    assert preferencias.carregar_permissoes()["whatsapp"] is False
+    m.pg.click("#cfg-con-lista .conexao:nth-child(2) button")
+    assert m.ate("document.getElementById('cfg-con-res').textContent.includes('Ligado')")
+    assert preferencias.carregar_permissoes()["whatsapp"] is True
+    assert m.pg.is_checked("#cfg-perm-whatsapp")  # a aba Permissoes acompanha
+    m.pg.click("#cfg-con-lista .conexao:nth-child(2) button")
+    assert m.ate("document.getElementById('cfg-con-res').textContent.includes('Desligado')")
+    assert preferencias.carregar_permissoes()["whatsapp"] is False
+    # Memoria: lembrar e esquecer pela tela
+    m.pg.click("#cfg-aba-memoria")
+    m.pg.fill("#cfg-mem-novo", "Gosta de café sem açúcar")
+    m.pg.click("#cfg-mem-add")
+    assert m.ate("document.getElementById('cfg-mem-lista').textContent.includes('café sem açúcar')")
+    m.pg.click("#cfg-mem-lista li button")
+    assert m.ate("document.getElementById('cfg-mem-lista').textContent.includes('Ainda não')")
+    _sem_erros(m)

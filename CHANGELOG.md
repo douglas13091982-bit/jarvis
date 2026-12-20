@@ -10,6 +10,12 @@ em [docs/DIARIO.md](docs/DIARIO.md).
 
 ### Adicionado
 
+- **Aba Conexões** (engrenagem): cartões do Google Drive e do WhatsApp, com Ligar/Desligar; o que
+  ainda não existe (Instagram Business, TikTok, GitHub, Gmail, Google Agenda) aparece como
+  "Em breve", sem botão. **Aba Memória**: lista do que o Jarvis lembra (corrigir e esquecer),
+  campo para lembrar algo, e botões para guardar no Google Drive ou voltar para o computador.
+  Até a 0.12.0 isso só existia por voz.
+- Se o Edge/Chrome do WhatsApp não abrir, a mensagem agora diz o motivo e o log guarda o erro.
 - **WhatsApp pelo WhatsApp Web** (permissão nova **Usar o WhatsApp**, desligada por padrão):
   `whatsapp_open` (conecta; o QR code é lido uma só vez e a conta fica guardada num perfil
   próprio do Jarvis), `whatsapp_unread` (quem mandou mensagem nova), `whatsapp_read` (lê uma

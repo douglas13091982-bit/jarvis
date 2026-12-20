@@ -566,6 +566,16 @@
     position: absolute !important; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden;
     clip: rect(0 0 0 0); white-space: nowrap; border: 0;
   }
+  .memoria-onde { display:flex; flex-direction:column; gap:6px; padding:10px 12px; margin:8px 0 12px; border:1px solid var(--borda, #2a3a66); border-radius:10px; }
+  .memoria-lista { list-style:none; margin:0 0 12px; padding:0; display:flex; flex-direction:column; gap:6px; max-height:260px; overflow:auto; }
+  .memoria-lista li { display:flex; gap:8px; align-items:center; justify-content:space-between; padding:6px 10px; border:1px solid var(--borda, #2a3a66); border-radius:8px; }
+  .memoria-lista li small { opacity:.6; margin-right:6px; }
+  .conexoes-grade { display:grid; grid-template-columns:repeat(auto-fill,minmax(250px,1fr)); gap:10px; margin:8px 0 12px; }
+  .conexao { display:flex; flex-direction:column; gap:6px; padding:12px; border:1px solid var(--borda, #2a3a66); border-radius:10px; }
+  .conexao h4 { margin:0; font-size:1em; }
+  .conexao .estado { font-size:.85em; opacity:.8; }
+  .conexao.em-breve { opacity:.6; }
+  #cfg-mem-novo { flex:1; min-width:0; }
 </style>
 
 <script>
@@ -835,6 +845,8 @@
     <div class="abas" role="tablist" aria-label="Seções das configurações">
       <button id="cfg-aba-geral" type="button" role="tab" aria-controls="cfg-painel-geral" aria-selected="true" tabindex="0" data-aba="geral">Geral</button>
       <button id="cfg-aba-permissoes" type="button" role="tab" aria-controls="cfg-painel-permissoes" aria-selected="false" tabindex="-1" data-aba="permissoes">Permissões</button>
+      <button id="cfg-aba-conexoes" type="button" role="tab" aria-controls="cfg-painel-conexoes" aria-selected="false" tabindex="-1" data-aba="conexoes">Conexões</button>
+      <button id="cfg-aba-memoria" type="button" role="tab" aria-controls="cfg-painel-memoria" aria-selected="false" tabindex="-1" data-aba="memoria">Memória</button>
       <button id="cfg-aba-chave" type="button" role="tab" aria-controls="cfg-painel-chave" aria-selected="false" tabindex="-1" data-aba="chave">Chave do Google</button>
       <button id="cfg-aba-elevenlabs" type="button" role="tab" aria-controls="cfg-painel-elevenlabs" aria-selected="false" tabindex="-1" data-aba="elevenlabs">Voz personalizada (ElevenLabs)</button>
       <button id="cfg-aba-sobre" type="button" role="tab" aria-controls="cfg-painel-sobre" aria-selected="false" tabindex="-1" data-aba="sobre">Sobre</button>
@@ -870,6 +882,31 @@
       <section id="cfg-painel-permissoes" role="tabpanel" aria-labelledby="cfg-aba-permissoes" tabindex="0" hidden>
         <p>Escolha o que eu posso fazer no seu computador. Ao salvar, vale na hora.</p>
         <div id="cfg-permissoes"></div>
+      </section>
+
+      <section id="cfg-painel-conexoes" role="tabpanel" aria-labelledby="cfg-aba-conexoes" tabindex="0" hidden>
+        <p>Conecte uma vez; depois é só pedir por voz. Tudo que envia, publica ou apaga pede o seu “sim”.</p>
+        <div id="cfg-con-lista" class="conexoes-grade"></div>
+        <p id="cfg-con-res" class="resultado" role="status" aria-live="polite"></p>
+      </section>
+
+      <section id="cfg-painel-memoria" role="tabpanel" aria-labelledby="cfg-aba-memoria" tabindex="0" hidden>
+        <p>O que eu aprendi sobre você. Dá para corrigir e apagar. Eu nunca guardo senhas nem cartões.</p>
+        <div class="memoria-onde">
+          <strong id="cfg-mem-onde">Guardada só neste computador</strong>
+          <span id="cfg-mem-pasta" class="dado selecionavel fraco pequeno"></span>
+          <div class="acoes">
+            <button id="cfg-mem-drive" class="botao" type="button">Guardar no Google Drive</button>
+            <button id="cfg-mem-local" class="botao" type="button" hidden>Voltar para este computador</button>
+          </div>
+          <span id="cfg-mem-dica" class="fraco pequeno">Precisa do Google Drive para computador instalado e com a sua conta. Ele sincroniza a pasta Jarvis-Memoria; o Jarvis não guarda sua senha do Google.</span>
+        </div>
+        <ul id="cfg-mem-lista" class="memoria-lista" aria-label="Lembranças"></ul>
+        <div class="acoes">
+          <input id="cfg-mem-novo" type="text" maxlength="300" placeholder="Escreva algo para eu lembrar" aria-label="Nova lembrança">
+          <button id="cfg-mem-add" class="botao primario" type="button">Lembrar</button>
+        </div>
+        <p id="cfg-mem-res" class="resultado" role="status" aria-live="polite"></p>
       </section>
 
       <section id="cfg-painel-chave" role="tabpanel" aria-labelledby="cfg-aba-chave" tabindex="0" hidden>
@@ -2676,7 +2713,7 @@
     elRes: $("cfg-el-res"),
     versao: $("cfg-versao"), pastaConfig: $("cfg-pasta-config"), pastaLogs: $("cfg-pasta-logs"), sobreRes: $("cfg-sobre-res"),
   };
-  const ABAS = ["geral", "permissoes", "chave", "elevenlabs", "sobre"];
+  const ABAS = ["geral", "permissoes", "conexoes", "memoria", "chave", "elevenlabs", "sobre"];
   const painel = { aba: "geral", voz: cfgEstado.voz, fonte: cfgEstado.fonte_voz, sujo: false, avisouSujo: false, abridor: null, vozesEl: [] };
   const testeCfg = criarTesteChave(cx.chave, cx.testar, cx.chaveRes, null);
   testeCfg.permitirSalva = () => cfgEstado.tem_chave;
@@ -2693,7 +2730,101 @@
       if (ativa && focar) tab.focus();
     }
     cx.corpo.scrollTop = 0;
+    if (id === "memoria") carregarMemoria();
+    if (id === "conexoes") carregarConexoes();
   }
+
+
+  // ---------------- aba Conexoes (o que ja funciona liga aqui; o resto aparece como "Em breve")
+  const cn = { lista: $("cfg-con-lista"), res: $("cfg-con-res") };
+  function mostrarConexoes(r) {
+    cn.lista.textContent = "";
+    if (!r || r.ok !== true) { cn.res.textContent = (r && r.mensagem) || "Não consegui ler as conexões."; return; }
+    for (const c of Array.isArray(r.cartoes) ? r.cartoes : []) {
+      const card = document.createElement("div");
+      card.className = "conexao" + (c.estado === "em_breve" ? " em-breve" : "");
+      const h = document.createElement("h4"); h.textContent = String(c.icone || "") + " " + String(c.nome || "");
+      const d = document.createElement("span"); d.className = "fraco pequeno"; d.textContent = String(c.descricao || "");
+      const e = document.createElement("span"); e.className = "estado";
+      e.textContent = c.estado === "ligado" ? "● Ligado" : c.estado === "em_breve" ? "Em breve" : "○ Desligado";
+      card.append(h, d, e);
+      if (c.acao === "alternar") {
+        const b = document.createElement("button"); b.type = "button"; b.className = "botao" + (c.estado === "ligado" ? "" : " primario");
+        b.textContent = c.estado === "ligado" ? "Desligar" : "Ligar";
+        b.addEventListener("click", () => alternarConexao(c.id, c.estado !== "ligado"));
+        card.appendChild(b);
+      } else if (c.acao === "memoria") {
+        const b = document.createElement("button"); b.type = "button"; b.className = "botao";
+        b.textContent = "Abrir a aba Memória";
+        b.addEventListener("click", () => selecionarAba("memoria", true));
+        card.appendChild(b);
+      }
+      cn.lista.appendChild(card);
+    }
+  }
+  async function carregarConexoes() { cn.res.textContent = ""; mostrarConexoes(await api("conexoes_estado")); }
+  async function alternarConexao(id, ligar) {
+    const r = await api(ligar ? "conexao_ligar" : "conexao_desligar", id);
+    cn.res.textContent = (r && r.mensagem) || "";
+    if (r && r.ok === true) {
+      cfgEstado.permissoes = normalizarPermissoes(r.permissoes);
+      if (!painel.sujo) permCfg.definir(cfgEstado.permissoes);
+      mostrarConexoes(await api("conexoes_estado"));
+    }
+  }
+
+  // ---------------- aba Memoria (lista, lembrar, esquecer, Google Drive)
+  const mm = {
+    onde: $("cfg-mem-onde"), pasta: $("cfg-mem-pasta"), drive: $("cfg-mem-drive"), local: $("cfg-mem-local"),
+    dica: $("cfg-mem-dica"), lista: $("cfg-mem-lista"), novo: $("cfg-mem-novo"), add: $("cfg-mem-add"), res: $("cfg-mem-res"),
+  };
+  function mostrarMemoria(r) {
+    if (!r || r.ok !== true) { mm.res.textContent = (r && r.mensagem) || "Não consegui ler a memória."; return; }
+    mm.onde.textContent = r.no_drive ? "Guardada no seu Google Drive" : "Guardada só neste computador";
+    mm.pasta.textContent = String(r.pasta || "");
+    mm.drive.hidden = !!r.no_drive;
+    mm.local.hidden = !r.no_drive;
+    mm.dica.hidden = !!r.no_drive;
+    mm.drive.disabled = !r.drive_achado;
+    mm.drive.title = r.drive_achado ? "" : "Não achei o Google Drive para computador neste PC. Instale e entre com a sua conta.";
+    mm.lista.textContent = "";
+    const itens = Array.isArray(r.itens) ? r.itens : [];
+    if (!itens.length) {
+      const vazio = document.createElement("li");
+      vazio.textContent = "Ainda não guardei nada. Diga “Jarvis, lembra que…” ou escreva abaixo.";
+      mm.lista.appendChild(vazio);
+    }
+    for (const it of itens.slice().reverse()) {
+      const li = document.createElement("li");
+      const txt = document.createElement("span");
+      const d = document.createElement("small"); d.textContent = String(it.data || "");
+      txt.append(d, document.createTextNode(String(it.texto || "")));
+      const b = document.createElement("button");
+      b.type = "button"; b.className = "botao"; b.textContent = "Esquecer";
+      b.setAttribute("aria-label", "Esquecer: " + String(it.texto || ""));
+      b.addEventListener("click", async () => { const x = await api("memoria_esquecer", String(it.texto || "")); mostrarMemoria(x); if (x && x.mensagem) mm.res.textContent = x.mensagem; });
+      li.append(txt, b);
+      mm.lista.appendChild(li);
+    }
+  }
+  async function carregarMemoria() { mm.res.textContent = ""; mostrarMemoria(await api("memoria_estado")); }
+  async function acaoMemoria(nome, ...args) {
+    mm.res.textContent = "";
+    const r = await api(nome, ...args);
+    mostrarMemoria(r);
+    if (r && r.mensagem) mm.res.textContent = r.mensagem;
+    return r;
+  }
+  mm.drive.addEventListener("click", () => acaoMemoria("memoria_usar_drive"));
+  mm.local.addEventListener("click", () => acaoMemoria("memoria_usar_local"));
+  async function lembrarDaTela() {
+    const t = mm.novo.value.trim();
+    if (!t) return;
+    const r = await acaoMemoria("memoria_lembrar", t);
+    if (r && r.ok === true) mm.novo.value = "";
+  }
+  mm.add.addEventListener("click", lembrarDaTela);
+  mm.novo.addEventListener("keydown", (ev) => { if (ev.key === "Enter" && !ev.isComposing) { ev.preventDefault(); lembrarDaTela(); } });
   cx.abas.forEach((tab, i) => {
     tab.addEventListener("click", () => selecionarAba(tab.dataset.aba, true));
     tab.addEventListener("keydown", (ev) => {

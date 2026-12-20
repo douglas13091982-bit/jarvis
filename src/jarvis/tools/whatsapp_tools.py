@@ -251,6 +251,7 @@ class SessaoWhatsAppWeb:
         self._permitir = permitir or host_permitido
         self._pw = sync_playwright().start()
         self._ctx = None
+        motivo = ""
         for canal in canais:
             try:
                 opcoes: dict[str, Any] = {
@@ -265,11 +266,21 @@ class SessaoWhatsAppWeb:
                     opcoes["channel"] = canal
                 self._ctx = self._pw.chromium.launch_persistent_context(**opcoes)
                 break
-            except Exception:  # noqa: BLE001 - tenta o proximo navegador
-                logger.info("navegador %s indisponivel", canal or "chromium", exc_info=True)
+            except Exception as erro:  # noqa: BLE001 - tenta o proximo navegador
+                logger.warning(
+                    "WhatsApp: navegador %s indisponivel: %s",
+                    canal or "chromium",
+                    str(erro)[:300],
+                    exc_info=True,
+                )
+                motivo = str(erro).strip().splitlines()[0][:160] if str(erro).strip() else ""
         if self._ctx is None:
             self._pw.stop()
-            raise ErroWhatsApp("Não consegui abrir um navegador (Edge ou Chrome) neste computador.")
+            raise ErroWhatsApp(
+                "Não consegui abrir o Edge ou o Chrome para o WhatsApp."
+                + (f" Motivo: {motivo}" if motivo else "")
+                + " Se o problema continuar, veja o arquivo de log na aba Sobre."
+            )
         self._ctx.route("**/*", self._rota)
         self._ctx.on("page", self._nova_aba)
         self._page = self._ctx.pages[0] if self._ctx.pages else self._ctx.new_page()

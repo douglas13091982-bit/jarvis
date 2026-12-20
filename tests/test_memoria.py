@@ -196,3 +196,57 @@ class TestFerramentas:
         (tmp_path / "Meu Drive").mkdir()
         monkeypatch.setattr(memoria, "encontrar_drive", lambda c=None: tmp_path / "Meu Drive")
         assert "não mudei nada" in MemoryTools(mem).use_drive_for_memory()
+
+
+# ------------------------------------------------------------------ tela de Memoria (API)
+@pytest.fixture
+def prefs(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
+    from jarvis.ui import preferencias
+
+    arquivo = tmp_path / "usuario" / "preferencias.json"
+    monkeypatch.setattr(preferencias, "caminho_preferencias", lambda: arquivo)
+    return arquivo
+
+
+def test_usar_local_volta_a_pasta_e_leva_as_lembrancas(tmp_path: Path) -> None:
+    drive = memoria.Memoria(lambda: tmp_path / "drive")
+    drive.lembrar("Mora em Joinville")
+    salvo: dict[str, object] = {}
+    msg = memoria.usar_local(salvar=lambda d: salvo.update(d) or True, atual=drive)
+    assert "neste computador" in msg
+    assert salvo == {memoria.CHAVE_PASTA: None}
+
+
+def test_api_memoria_ciclo_completo(prefs: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    from jarvis.ui.api_config import ApiJs
+
+    api = ApiJs()
+    r = api.memoria_estado()
+    assert r["ok"] and r["itens"] == [] and r["no_drive"] is False
+
+    r = api.memoria_lembrar("Gosta de café sem açúcar")
+    assert r["itens"][0]["texto"] == "Gosta de café sem açúcar"
+    r = api.memoria_lembrar("minha senha é 12345678abcdefgh")
+    assert len(r["itens"]) == 1  # segredo nao entra
+
+    drive = prefs.parent / "Meu Drive"
+    drive.mkdir(parents=True)
+    monkeypatch.setattr(memoria, "encontrar_drive", lambda c=None: drive)
+    r = api.memoria_usar_drive()
+    assert r["no_drive"] is True and r["drive_achado"] is True
+    assert (drive / "Jarvis-Memoria" / memoria.ARQUIVO).exists()
+    assert len(r["itens"]) == 1
+
+    r = api.memoria_usar_local()
+    assert r["no_drive"] is False and len(r["itens"]) == 1
+
+    r = api.memoria_esquecer("Gosta de café sem açúcar")
+    assert r["itens"] == [] and "Esquecido" in r["mensagem"]
+
+
+def test_api_memoria_sem_drive_avisa(prefs: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    from jarvis.ui.api_config import ApiJs
+
+    monkeypatch.setattr(memoria, "encontrar_drive", lambda c=None: None)
+    r = ApiJs().memoria_usar_drive()
+    assert r["no_drive"] is False and r["mensagem"] == memoria.MSG_SEM_DRIVE

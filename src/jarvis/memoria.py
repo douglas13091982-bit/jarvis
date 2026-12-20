@@ -268,3 +268,39 @@ def usar_drive(
     return "Pronto, senhor. A memória agora fica na pasta Jarvis-Memoria do seu Google Drive" + (
         f" e levei {trouxe} lembranças." if trouxe else "."
     )
+
+
+def usar_local(
+    salvar: Callable[[dict[str, object]], bool] | None = None,
+    atual: Memoria | None = None,
+) -> str:
+    """Volta a memoria para a pasta deste computador, levando o que estava no Drive."""
+    antiga = atual or memoria_padrao()
+    nova = Memoria(pasta_padrao)
+    try:
+        pasta_padrao().mkdir(parents=True, exist_ok=True)
+        trouxe = nova.importar(antiga)
+    except OSError:
+        logger.warning("nao consegui preparar a pasta local da memoria", exc_info=True)
+        return MSG_ERRO_DISCO
+    if salvar is None:
+        from jarvis.ui import preferencias
+
+        salvar = preferencias.atualizar
+    if not salvar({CHAVE_PASTA: None}):
+        return MSG_ERRO_DISCO
+    return "Pronto, senhor. A memória voltou a ficar só neste computador" + (
+        f" e levei {trouxe} lembranças." if trouxe else "."
+    )
+
+
+def resumo() -> dict[str, object]:
+    """Para a tela de Memoria: lembrancas, onde ficam e se o Drive para computador existe."""
+    pasta = pasta_atual()
+    no_drive = pasta != pasta_padrao()
+    return {
+        "itens": [{"data": d, "texto": t} for d, t in memoria_padrao().listar()],
+        "pasta": str(pasta),
+        "no_drive": no_drive,
+        "drive_achado": encontrar_drive() is not None,
+    }

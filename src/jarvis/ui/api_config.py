@@ -24,7 +24,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any, Protocol
 from urllib.parse import urlsplit
 
-from jarvis import __version__, armazenamento, verificacao, vozes
+from jarvis import __version__, armazenamento, memoria, verificacao, vozes
 from jarvis.config import Settings
 from jarvis.logging_setup import registrar_segredos
 from jarvis.microfone import MSG_EM_USO, TesteMicrofone, tocar_pcm
@@ -57,11 +57,19 @@ METODOS_PUBLICOS: tuple[str, ...] = (
     "amostra_voz",
     "aplicar_configuracao",
     "concluir_configuracao",
+    "conexao_desligar",
+    "conexao_ligar",
+    "conexoes_estado",
     "elevenlabs_desligar",
     "elevenlabs_listar_vozes",
     "elevenlabs_salvar",
     "elevenlabs_testar",
     "estado_config",
+    "memoria_esquecer",
+    "memoria_estado",
+    "memoria_lembrar",
+    "memoria_usar_drive",
+    "memoria_usar_local",
     "microfone_iniciar",
     "microfone_parar",
     "permissoes_estado",
@@ -73,6 +81,17 @@ METODOS_PUBLICOS: tuple[str, ...] = (
 )
 
 VOZ_NOME_MAX = 60
+
+# Conexoes que ja funcionam e podem ser ligadas pela tela (id do cartao -> chave de permissao).
+CONEXOES_ALTERNAVEIS: dict[str, str] = {"whatsapp": "whatsapp"}
+# Ainda nao existem: aparecem como "Em breve", sem botao.
+EM_BREVE: tuple[tuple[str, str, str], ...] = (
+    ("Instagram Business", "📷", "Mensagens e comentários da conta Business."),
+    ("TikTok", "🎵", "Perfil e mensagens, pelo navegador e com confirmação."),
+    ("GitHub", "🐙", "Repositórios, PRs e issues; commit e merge pedem confirmação."),
+    ("Gmail", "✉", "Ler, resumir e redigir e-mails; enviar pede confirmação."),
+    ("Google Agenda", "📅", "Compromissos e lembretes."),
+)
 
 MSG_ERRO = "Algo deu errado. Tente de novo; se continuar, veja o log."
 MSG_SALVAR_FALHOU = "Não consegui salvar no disco. Confira se há espaço livre e tente de novo."
@@ -407,6 +426,101 @@ class ApiJs:
         if not preferencias.salvar_permissoes(validas):
             return {"ok": False, "mensagem": MSG_SALVAR_FALHOU}
         return {"ok": True, "mensagem": MSG_PERMISSOES_OK, "permissoes": validas}
+
+    # --------------------------------------------------------------- conexoes
+    @_seguro(_falha)
+    def conexoes_estado(self) -> dict[str, Any]:
+        """``{ok, cartoes}``: o que ja funciona (com liga/desliga) e o que ainda vem."""
+        perms = preferencias.carregar_permissoes()
+        no_drive = bool(memoria.resumo()["no_drive"])
+        cartoes: list[dict[str, Any]] = [
+            {
+                "id": "drive",
+                "icone": "📁",
+                "nome": "Google Drive",
+                "descricao": "Guarda a memória do Jarvis numa pasta só dele (Jarvis-Memoria).",
+                "estado": "ligado" if no_drive else "desligado",
+                "acao": "memoria",
+            },
+            {
+                "id": "whatsapp",
+                "icone": "💬",
+                "nome": "WhatsApp (pelo WhatsApp Web)",
+                "descricao": (
+                    "Lê, avisa das mensagens novas e responde. Cada envio pede o seu sim. "
+                    "Depois de ligar, diga: “Jarvis, abre o WhatsApp” e leia o QR code uma vez."
+                ),
+                "estado": "ligado" if perms.get("whatsapp") is True else "desligado",
+                "acao": "alternar",
+            },
+        ]
+        for nome, icone, descricao in EM_BREVE:
+            cartoes.append(
+                {
+                    "id": nome.lower().replace(" ", "-"),
+                    "icone": icone,
+                    "nome": nome,
+                    "descricao": descricao,
+                    "estado": "em_breve",
+                    "acao": "",
+                }
+            )
+        return {"ok": True, "mensagem": "", "cartoes": cartoes}
+
+    def _alternar_conexao(self, ident: object, ligado: bool) -> dict[str, Any]:
+        chave = CONEXOES_ALTERNAVEIS.get(ident) if isinstance(ident, str) else None
+        if chave is None:
+            return {"ok": False, "mensagem": MSG_DADOS}
+        novas = {**preferencias.carregar_permissoes(), chave: ligado}
+        validas = permissoes.validar(novas)
+        if validas is None or not preferencias.salvar_permissoes(validas):
+            return {"ok": False, "mensagem": MSG_SALVAR_FALHOU}
+        mensagem = (
+            "Ligado. Agora diga: Jarvis, abre o WhatsApp."
+            if ligado
+            else "Desligado. O Jarvis não mexe mais no WhatsApp."
+        )
+        return {"ok": True, "mensagem": mensagem, "permissoes": validas}
+
+    @_seguro(_falha)
+    def conexao_ligar(self, ident: object) -> dict[str, Any]:
+        """Liga uma conexao que ja existe (hoje: whatsapp)."""
+        return self._alternar_conexao(ident, True)
+
+    @_seguro(_falha)
+    def conexao_desligar(self, ident: object) -> dict[str, Any]:
+        """Desliga uma conexao que ja existe (hoje: whatsapp)."""
+        return self._alternar_conexao(ident, False)
+
+    # --------------------------------------------------------------- memoria
+    @_seguro(_falha)
+    def memoria_estado(self) -> dict[str, Any]:
+        """``{ok, itens, pasta, no_drive, drive_achado}`` para a aba Memoria."""
+        return {"ok": True, "mensagem": "", **memoria.resumo()}
+
+    @_seguro(_falha)
+    def memoria_lembrar(self, texto: object) -> dict[str, Any]:
+        """Guarda uma lembranca escrita pelo senhor na tela."""
+        mensagem = memoria.memoria_padrao().lembrar(texto)
+        return {"ok": True, "mensagem": mensagem, **memoria.resumo()}
+
+    @_seguro(_falha)
+    def memoria_esquecer(self, texto: object) -> dict[str, Any]:
+        """Apaga a lembranca que contem este trecho (mesma regra do comando de voz)."""
+        mensagem = memoria.memoria_padrao().esquecer(texto)
+        return {"ok": True, "mensagem": mensagem, **memoria.resumo()}
+
+    @_seguro(_falha)
+    def memoria_usar_drive(self) -> dict[str, Any]:
+        """Passa a memoria para a pasta Jarvis-Memoria do Google Drive para computador."""
+        mensagem = memoria.usar_drive()
+        return {"ok": True, "mensagem": mensagem, **memoria.resumo()}
+
+    @_seguro(_falha)
+    def memoria_usar_local(self) -> dict[str, Any]:
+        """Volta a memoria para este computador."""
+        mensagem = memoria.usar_local()
+        return {"ok": True, "mensagem": mensagem, **memoria.resumo()}
 
     # --------------------------------------------------------------- assistente
     @_seguro(_falha)
