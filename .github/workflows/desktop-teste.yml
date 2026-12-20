@@ -50,6 +50,7 @@ jobs:
                   resultado = pc.desktop_action(chave, "escrever", "Olá, Douglas!")
                   print(resultado)
                   assert "Texto conferido" in resultado
+                  assert 'A janela mudou' not in resultado
                   pc.desktop_stop()
                   print("Bloco de Notas Windows OK")
               finally:

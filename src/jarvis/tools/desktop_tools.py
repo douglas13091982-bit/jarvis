@@ -54,6 +54,8 @@ class ControleLocal:
         with self.trava:
             s = self.sessao
             segundos = max(0, int(s.fim - time.monotonic()) + 1) if s else 0
+            if s and not segundos:
+                self.sessao = None
             return {
                 "ok": True,
                 "ativo": bool(segundos or self.pendente),
@@ -192,14 +194,16 @@ class DesktopTools:
             if not s or s.dono is not self or s.alvo != alvo or time.monotonic() >= s.fim:
                 self.itens.clear()
                 with c.trava:
+                    vigiar = c.sessao is None or time.monotonic() >= c.sessao.fim
                     c.sessao = None
                     c.pendente = True
-                c.vigiar(c.geracao)
+                if vigiar:
+                    c.vigiar(c.geracao)
                 validou = self.confirmar(
                     "Jarvis • Autorizar uma janela",
                     f"{nome.upper()}\n{alvo.janela.title[:150]}\n\n"
                     "Permitir acesso por 2 minutos? O Gemini receberá os nomes e textos "
-                    "visíveis dos controles. Aponte ou navegue apenas nesta janela. "
+                    "visíveis dos controles. O Jarvis poderá apontar para eles. "
                     "Cliques, digitação e imagens pedem outra confirmação.\n\n"
                     "Não aprove se houver dados privados. Pressione Esc para interromper.",
                 )
@@ -262,6 +266,13 @@ class DesktopTools:
             time.sleep(0.25)
             self._sessao(validar)
             try:
+                if acao == "escrever":
+                    # O Bloco de Notas clássico acrescenta * ao título ao editar.
+                    antes = s.alvo.janela
+                    atual = self.motor.selecionar(APPS[s.programa][1])
+                    editado = replace(antes, title="*" + antes.title)
+                    if atual == Alvo(editado, s.alvo.pid):
+                        s.alvo = atual
                 return retorno + "\n" + self._ler(s, validar)
             except Recusado:
                 self.controle.parar()

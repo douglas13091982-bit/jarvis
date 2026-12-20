@@ -3,13 +3,14 @@
 from __future__ import annotations
 
 from dataclasses import replace
-from unittest.mock import Mock
+from types import SimpleNamespace
+from unittest.mock import MagicMock, Mock
 
 import pytest
 
 from jarvis.os_integration.desktop import Alvo, Controle, Recusado
 from jarvis.os_integration.windows import Window
-from jarvis.tools.desktop_tools import AVISO, ControleLocal, DesktopTools
+from jarvis.tools.desktop_tools import AVISO, ControleLocal, DesktopTools, analisar_imagem
 
 
 class Janela:
@@ -74,6 +75,21 @@ def test_janela_e_confirmacao_exata(pc):
     assert len(pc.motor.acoes) == 1
     assert pc.confirmar.call_count == 2
     assert "Notas" not in str(pc.controle.estado())
+
+
+def test_asterisco_de_edicao_mantem_sessao_so_na_mesma_janela(pc):
+    campo, _ = abrir(pc)
+    agir = pc.motor.agir
+
+    def editar(*args):
+        resposta = agir(*args)
+        janela = replace(pc.motor.alvo.janela, title="*Notas")
+        pc.motor.alvo = replace(pc.motor.alvo, janela=janela)
+        return resposta
+
+    pc.motor.agir = editar
+    assert "*Notas" in pc.desktop_action(campo, "escrever", "Olá")
+    assert pc.controle.estado()["ativo"]
 
 
 def test_sem_permissao_ou_fora_da_lista(pc):
@@ -157,6 +173,24 @@ def test_entrada_invalida(pc):
     pc.desktop_action(botao, "escrever", "x")
     pc.desktop_action(campo, "clicar")
     assert not pc.motor.acoes
+
+
+def test_gemini_recebe_so_uma_imagem_sem_ferramentas(monkeypatch):
+    from google import genai
+
+    cliente = MagicMock()
+    monkeypatch.setattr(genai, "Client", cliente)
+    gerar = cliente.return_value.__enter__.return_value.models.generate_content
+    gerar.return_value.text = "Descrição"
+    cfg = SimpleNamespace(api_key="teste", text_model="modelo-teste")
+    assert analisar_imagem(cfg, b"png", "O que vê?") == "Descrição"
+    argumentos = gerar.call_args.kwargs
+    assert argumentos["model"] == cfg.text_model
+    imagem, pergunta = argumentos["contents"]
+    assert imagem.inline_data.mime_type == "image/png"
+    assert imagem.inline_data.data == b"png"
+    assert pergunta == "O que vê?"
+    assert not argumentos["config"].tools
 
 
 def test_uma_acao_por_vez(pc):

@@ -260,6 +260,11 @@ def test_validar_e_estrito(dados: object) -> None:
     assert permissoes.validar(dados) is None
 
 
+def test_atualizacao_da_013_mantem_permissoes_e_desliga_desktop() -> None:
+    antigo = {k: v for k, v in TUDO.items() if k != "desktop"}
+    assert permissoes.normalizar(antigo) == {**antigo, "desktop": False}
+
+
 def test_validar_aceita_o_modelo_completo() -> None:
     assert permissoes.validar(TUDO) == TUDO
     assert permissoes.validar(DESLIGADO) == DESLIGADO
