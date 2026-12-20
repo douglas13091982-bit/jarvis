@@ -94,3 +94,17 @@ def url_publica(endereco: str, resolver: Resolvedor | None = None) -> str | None
         logger.warning("endereco recusado pela guarda de rede: %s -> %s", host, ips or "sem IP")
         return None
     return url
+
+
+MSG_USE_WHATSAPP = (
+    "Para WhatsApp use as ferramentas whatsapp_open, whatsapp_unread, whatsapp_read e "
+    "whatsapp_send. Não abra o aplicativo nem o site do WhatsApp por outro caminho: só elas "
+    "conseguem ler as mensagens. Se estiverem desligadas, o senhor liga em Configurações, "
+    "aba Conexões."
+)
+
+
+def menciona_whatsapp(texto: object) -> bool:
+    """True se o app ou endereco pedido e o WhatsApp (app, site web.whatsapp.com ou wa.me)."""
+    baixo = str(texto).strip().lower()
+    return "whatsapp" in baixo or "wa.me" in baixo or baixo in ("zap", "zapzap")

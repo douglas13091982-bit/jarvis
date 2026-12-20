@@ -90,6 +90,8 @@ class WebTools:
         Args:
             endereco: endereco do site, ex.: "youtube.com".
         """
+        if net_guard.menciona_whatsapp(endereco):
+            return net_guard.MSG_USE_WHATSAPP
         url = endereco_seguro(endereco)
         if url is None:
             logger.warning("endereco recusado: %r", str(endereco)[:80])

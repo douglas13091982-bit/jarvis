@@ -19,6 +19,7 @@ from dataclasses import dataclass
 from pathlib import Path, PureWindowsPath
 
 from jarvis.os_integration import windows
+from jarvis.tools import net_guard
 from jarvis.tools.security import PROTECTED_PROCESSES, normalize
 
 logger = logging.getLogger(__name__)
@@ -360,6 +361,8 @@ class AppTools:
         Args:
             nome: nome do app.
         """
+        if net_guard.menciona_whatsapp(nome):
+            return net_guard.MSG_USE_WHATSAPP
         if not windows.IS_WINDOWS:
             return ONLY_WINDOWS
         texto = str(nome).strip()

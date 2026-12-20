@@ -332,3 +332,44 @@ def test_nova_aba_e_fechada(sessao_real: Any) -> None:
     sessao_real._ctx.new_page()
     sessao_real._page.wait_for_timeout(300)
     assert len(sessao_real._ctx.pages) == antes
+
+
+# ---------------------------------------------- WhatsApp so pelas ferramentas dele
+@pytest.mark.parametrize(
+    "texto",
+    ["WhatsApp", "whatsapp web", "web.whatsapp.com", "https://wa.me/5547999999999", "zap"],
+)
+def test_menciona_whatsapp(texto: str) -> None:
+    from jarvis.tools import net_guard
+
+    assert net_guard.menciona_whatsapp(texto)
+
+
+def test_menciona_whatsapp_nao_pega_outros() -> None:
+    from jarvis.tools import net_guard
+
+    assert not net_guard.menciona_whatsapp("youtube.com")
+    assert not net_guard.menciona_whatsapp("calculadora")
+
+
+def test_outros_caminhos_redirecionam_para_as_ferramentas_de_whatsapp() -> None:
+    from jarvis.tools import net_guard
+    from jarvis.tools.app_tools import AppTools
+    from jarvis.tools.browser_tools import BrowserTools
+    from jarvis.tools.web_tools import WebTools
+
+    abertos: list[str] = []
+    web = WebTools(abrir=abertos.append)
+    assert web.open_website("web.whatsapp.com") == net_guard.MSG_USE_WHATSAPP
+    assert abertos == []
+    assert AppTools().open_app("WhatsApp") == net_guard.MSG_USE_WHATSAPP
+    assert (
+        BrowserTools(executor=ExecutorFalso(SessaoFalsa())).browser_open("https://web.whatsapp.com")
+        == net_guard.MSG_USE_WHATSAPP
+    )
+
+
+def test_persona_manda_usar_so_as_ferramentas_de_whatsapp() -> None:
+    from jarvis.persona import build_system_prompt
+
+    assert "NUNCA use open_app" in build_system_prompt({}, [])

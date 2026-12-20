@@ -493,6 +493,8 @@ class BrowserTools:
         Args:
             endereco: endereco do site, ex.: "mercadolivre.com.br".
         """
+        if net_guard.menciona_whatsapp(endereco):
+            return net_guard.MSG_USE_WHATSAPP
         url = net_guard.url_publica(endereco)
         if url is None:
             logger.warning("navegacao recusada: %r", str(endereco)[:80])

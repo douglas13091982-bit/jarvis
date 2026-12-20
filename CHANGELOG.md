@@ -8,6 +8,12 @@ em [docs/DIARIO.md](docs/DIARIO.md).
 
 ## [Não publicado]
 
+### Corrigido
+
+- WhatsApp: o Jarvis às vezes abria o aplicativo do WhatsApp ou o site no navegador comum
+  (que ele não consegue ler). Agora `open_app`, `open_website` e `browser_open` recusam
+  WhatsApp e mandam usar `whatsapp_*`, e a persona reforça a regra.
+
 ### Adicionado
 
 - **Aba Conexões** (engrenagem): cartões do Google Drive e do WhatsApp, com Ligar/Desligar; o que
