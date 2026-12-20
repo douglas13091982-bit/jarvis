@@ -25,6 +25,7 @@ from jarvis.tools.browser_tools import BrowserTools
 from jarvis.tools.command_tools import CommandTools
 from jarvis.tools.download_tools import DownloadTools
 from jarvis.tools.file_tools import FileTools
+from jarvis.tools.memory_tools import MemoryTools
 from jarvis.tools.office_tools import OfficeTools
 from jarvis.tools.security import PathGuard
 from jarvis.tools.system_tools import SystemTools
@@ -47,6 +48,7 @@ SLOW_TOOLS = frozenset(
         "browser_scroll",
         "download_file",
         "run_command",
+        "use_drive_for_memory",
     }
 )
 
@@ -150,6 +152,7 @@ class ToolRegistry:
         atexit.register(self._navegador.fechar_tudo)
         providers: tuple[Any, ...] = (
             SystemTools(),
+            MemoryTools(confirm=confirmar),
             self._apps,
             WebTools(),
             self._navegador,

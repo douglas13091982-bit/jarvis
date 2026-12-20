@@ -44,6 +44,10 @@ TUDO = {
 # Contrato da rodada 0.9: ferramenta -> o que precisa estar ligado.
 CONTRATO: dict[str, tuple[str, Any] | None] = {
     "current_time": None,
+    "remember": None,
+    "forget": None,
+    "list_memories": None,
+    "use_drive_for_memory": None,
     "list_open_apps": ("apps", True),
     "open_app": ("apps", True),
     "close_app": ("apps", True),
@@ -160,9 +164,19 @@ def test_mensagem_de_bloqueio_do_contrato() -> None:
     )
 
 
+# Hora e a memoria do proprio Jarvis (so o memorias.md dele) nao dependem de permissao.
+SEMPRE_LIBERADAS = {
+    "current_time",
+    "remember",
+    "forget",
+    "list_memories",
+    "use_drive_for_memory",
+}
+
+
 @pytest.mark.parametrize("ferramenta", sorted(CONTRATO))
-def test_tudo_desligado_so_libera_current_time(ferramenta: str) -> None:
-    assert permissoes.permitido(ferramenta, DESLIGADO) is (ferramenta == "current_time")
+def test_tudo_desligado_so_libera_as_sempre_liberadas(ferramenta: str) -> None:
+    assert permissoes.permitido(ferramenta, DESLIGADO) is (ferramenta in SEMPRE_LIBERADAS)
 
 
 @pytest.mark.parametrize("ferramenta", sorted(CONTRATO))
@@ -198,7 +212,7 @@ def test_cada_categoria_liga_so_as_suas(categoria: str) -> None:
 
 def test_outros_drives_nao_libera_ferramenta_nenhuma() -> None:
     ligado = {**DESLIGADO, "outros_drives": True}
-    assert [f for f in CONTRATO if permissoes.permitido(f, ligado)] == ["current_time"]
+    assert {f for f in CONTRATO if permissoes.permitido(f, ligado)} == SEMPRE_LIBERADAS
 
 
 @pytest.mark.parametrize(
@@ -242,7 +256,7 @@ def test_registry_sem_arquivo_de_preferencias_bloqueia_tudo(tmp_path: Path, pref
     assert not prefs.exists()
     assert "Essa ação está desligada" not in reg.get("current_time")()
     for nome in reg.names:
-        if nome == "current_time":
+        if permissoes.EXIGENCIAS[nome] is None:  # sempre liberadas (hora e memoria do Jarvis)
             continue
         resultado = reg.get(nome)(*["x"] * _obrigatorios(reg, nome))
         assert resultado == permissoes.mensagem_bloqueio(nome), nome

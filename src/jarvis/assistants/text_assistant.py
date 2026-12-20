@@ -11,6 +11,17 @@ from google.genai import errors, types
 
 from jarvis.persona import build_system_prompt
 
+
+def _memoria_do_usuario() -> str:
+    """Lembrancas para o prompt; qualquer erro = sem memoria (nunca derruba o Jarvis)."""
+    try:
+        from jarvis import memoria
+
+        return memoria.memoria_padrao().texto_para_prompt()
+    except Exception:  # noqa: BLE001
+        return ""
+
+
 if TYPE_CHECKING:
     from google.genai.chats import Chat
 
@@ -44,7 +55,10 @@ class TextAssistant:
         )
         self.config = types.GenerateContentConfig(
             system_instruction=build_system_prompt(
-                registry.guard.user_folders(), registry.app_names, settings.user_name
+                registry.guard.user_folders(),
+                registry.app_names,
+                settings.user_name,
+                memoria=_memoria_do_usuario(),
             ),
             tools=list(registry.functions),  # a SDK chama a funcao e devolve a resposta final
         )

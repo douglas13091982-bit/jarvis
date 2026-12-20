@@ -69,6 +69,11 @@ _EXCLUIR = (CHAVE_ARQUIVOS, "ler_gravar_excluir")
 EXIGENCIAS: Mapping[str, tuple[str, Any] | None] = types.MappingProxyType(
     {
         "current_time": None,
+        # memoria do proprio Jarvis (so o memorias.md dele; mudar para o Drive abre Sim/Nao)
+        "remember": None,
+        "forget": None,
+        "list_memories": None,
+        "use_drive_for_memory": None,
         # programas
         "list_open_apps": (CHAVE_APPS, True),
         "open_app": (CHAVE_APPS, True),
@@ -138,6 +143,10 @@ NOMES_AMIGAVEIS: Mapping[str, str] = types.MappingProxyType(
         "create_text_file": "criar arquivos de texto",
         "write_word_document": "criar documentos do Word",
         "delete_to_trash": "mandar arquivos para a Lixeira",
+        "remember": "guardar na memória",
+        "forget": "apagar da memória",
+        "list_memories": "ver a memória",
+        "use_drive_for_memory": "guardar a memória no Google Drive",
     }
 )
 NOME_DESCONHECIDO = "ação desconhecida"

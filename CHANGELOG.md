@@ -10,9 +10,14 @@ em [docs/DIARIO.md](docs/DIARIO.md).
 
 ### Adicionado
 
+- **Memória de longo prazo** (`remember`, `forget`, `list_memories`): o Jarvis guarda fatos sobre
+  o senhor em um arquivo de texto (`memorias.md`, que dá para abrir e editar), lembra deles nas
+  próximas conversas e não guarda senhas, chaves nem cartões. **Google Drive**: `use_drive_for_memory`
+  passa a memória para `Meu Drive\\Jarvis-Memoria` (Google Drive para computador sincroniza entre
+  computadores; sem login nem chave no Jarvis). Pede confirmação antes de mudar a pasta.
 - **Instalador pelo GitHub**: workflow `.github/workflows/instalador.yml` (Actions > Instalador
   (Windows) > Run workflow) monta `Jarvis-Setup-<versao>.exe` e publica na aba Releases.
-  Versão do pacote: 0.10.0.
+  Versão do pacote: 0.11.0.
 - **Poderes novos, todos opcionais e desligados por padrão** (aba Permissões):
   - **Pesquisar e ler a internet**: `search_web` (resultados com fonte) e `read_webpage` (texto da
     página, em partes). Antes o Jarvis só abria o navegador e não via o conteúdo das páginas.

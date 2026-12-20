@@ -14,6 +14,11 @@ from jarvis.tools.security import PathGuard
 EXPECTED_NAMES = [
     # system
     "current_time",
+    # memoria
+    "remember",
+    "forget",
+    "list_memories",
+    "use_drive_for_memory",
     # apps
     "list_open_apps",
     "open_app",

@@ -32,6 +32,17 @@ from jarvis.errors import (
 )
 from jarvis.persona import build_system_prompt
 
+
+def _memoria_do_usuario() -> str:
+    """Lembrancas para o prompt; qualquer erro = sem memoria (nunca derruba o Jarvis)."""
+    try:
+        from jarvis import memoria
+
+        return memoria.memoria_padrao().texto_para_prompt()
+    except Exception:  # noqa: BLE001
+        return ""
+
+
 if TYPE_CHECKING:
     from jarvis.config import Settings
     from jarvis.tools import ToolRegistry
@@ -138,7 +149,10 @@ class LiveAssistant:
     def _build_config(self) -> types.LiveConnectConfig:
         """Monta a configuracao da sessao Live (audio, persona, ferramentas, voz)."""
         system_prompt = build_system_prompt(
-            self.registry.guard.user_folders(), self.registry.app_names, self.settings.user_name
+            self.registry.guard.user_folders(),
+            self.registry.app_names,
+            self.settings.user_name,
+            memoria=_memoria_do_usuario(),
         )
         declarations = [
             types.FunctionDeclaration.from_callable(client=self.client, callable=func)
