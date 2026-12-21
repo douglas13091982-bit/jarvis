@@ -2,6 +2,7 @@ import io
 import json
 import threading
 import unittest
+
 from jarvis.electron_bridge import Observer, Wire
 
 
@@ -9,7 +10,10 @@ class BridgeTests(unittest.TestCase):
     def test_wire_thread_safety(self):
         output = io.StringIO()
         wire = Wire(output)
-        threads = [threading.Thread(target=lambda i=i: wire.emit(id=i, response={"ok": True})) for i in range(30)]
+        threads = [
+            threading.Thread(target=lambda i=i: wire.emit(id=i, response={"ok": True}))
+            for i in range(30)
+        ]
         for thread in threads:
             thread.start()
         for thread in threads:

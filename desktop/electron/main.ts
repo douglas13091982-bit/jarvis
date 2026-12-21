@@ -62,7 +62,7 @@ function request(req:Request):Promise<Response>{
   const child=startEngine();const id=++seq
   return new Promise(resolve=>{
     const timer=setTimeout(()=>{
-      pending.delete(id); resolve({ok:false,error:'O motor demorou a responder. Use Parar sessão se necessário.'})
+      pending.delete(id); stopEngine(); resolve({ok:false,error:'O motor demorou a responder e foi interrompido. Confira se uma ação externa já ocorreu.'})
     },req.action==='ask'?300000:25000)
     pending.set(id,{resolve,timer})
     child.stdin.write(JSON.stringify({id,...req})+'\n',err=>{

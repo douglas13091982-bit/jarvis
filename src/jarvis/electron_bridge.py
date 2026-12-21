@@ -68,11 +68,10 @@ class Bridge:
     @staticmethod
     def settings() -> Any:
         from jarvis.config import Settings
+        from jarvis.logging_setup import registrar_segredos
 
         # Não registrar transcrições de voz ou argumentos das ferramentas por padrão.
         settings = dataclasses.replace(Settings.from_env(exigir_chave=False), log_detalhado=False)
-        from jarvis.logging_setup import registrar_segredos
-
         registrar_segredos(settings.api_key, settings.elevenlabs_api_key)
         return settings
 
@@ -119,7 +118,10 @@ class Bridge:
             self.observer.on_state("connecting")
             if not self.controller.iniciar():
                 self.observer.on_state("idle")
-                return {"ok": False, "error": "Não consegui iniciar a voz. Verifique a configuração."}
+                return {
+                    "ok": False,
+                    "error": "Não consegui iniciar a voz. Verifique a configuração.",
+                }
             return {"ok": True}
         if action == "stop":
             stopped = self.controller.parar()
@@ -127,7 +129,10 @@ class Bridge:
                 self.observer.on_state("idle")
                 return {"ok": True}
             self.stop_failed = True
-            return {"ok": False, "error": "A sessão ainda está encerrando. Use Parar sessão se necessário."}
+            return {
+                "ok": False,
+                "error": "A sessão ainda está encerrando. Use Parar sessão se necessário.",
+            }
         if action == "reset":
             if self.controller.rodando or self.stop_failed:
                 return {"ok": False, "error": "Desative a voz antes de reiniciar a conversa."}
@@ -140,16 +145,23 @@ class Bridge:
             headphones, permissions = request.get("headphones"), request.get("permissions")
             key = request.get("key")
             if (
-                not preferencias.nome_valido(name) or not vozes.voz_valida(voice)
-                or not isinstance(headphones, bool) or permissoes.validar(permissions) is None
+                not preferencias.nome_valido(name)
+                or not vozes.voz_valida(voice)
+                or not isinstance(headphones, bool)
+                or permissoes.validar(permissions) is None
                 or (key is not None and not armazenamento.valor_seguro(key))
             ):
                 return {"ok": False, "error": "Configurações inválidas."}
             if key and not armazenamento.salvar_segredos({armazenamento.GEMINI_API_KEY: key}):
                 return {"ok": False, "error": "Não consegui salvar a chave."}
-            if not preferencias.atualizar({
-                "nome": name.strip(), "voz": voice, "fone": headphones, "permissoes": permissions,
-            }):
+            if not preferencias.atualizar(
+                {
+                    "nome": name.strip(),
+                    "voz": voice,
+                    "fone": headphones,
+                    "permissoes": permissions,
+                }
+            ):
                 return {"ok": False, "error": "Não consegui salvar todas as preferências."}
             self.chat = None
             return {"ok": True, "settings": self.public_settings()}
