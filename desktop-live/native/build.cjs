@@ -18,8 +18,8 @@ if (process.platform === 'win32') {
       '/platform:x64',
       '/r:System.Drawing.dll',
       '/r:System.Windows.Forms.dll',
-      '/out:dist-electron/JarvisOperator.exe',
-      'native/Operator.cs',
+      '/out:' + path.resolve('dist-electron', 'JarvisOperator.exe'),
+      path.join(__dirname, 'Operator.cs'),
     ],
     { stdio: 'inherit' },
   )

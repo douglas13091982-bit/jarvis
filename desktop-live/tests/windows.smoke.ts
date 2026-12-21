@@ -1,5 +1,5 @@
 import { spawn } from 'node:child_process'
-import { readFile, unlink } from 'node:fs/promises'
+import { mkdir, readFile, unlink } from 'node:fs/promises'
 import { randomUUID } from 'node:crypto'
 import path from 'node:path'
 import assert from 'node:assert/strict'
@@ -9,6 +9,7 @@ import { executable } from '../electron/operator.ts'
 if (process.platform !== 'win32' || process.env.GITHUB_ACTIONS !== 'true')
   throw Error('Apenas para o runner Windows isolado.')
 const desktop = path.join(process.env.USERPROFILE!, 'Desktop')
+await mkdir(desktop, { recursive: true })
 const name = await createText(
   desktop,
   'Jarvis-' + randomUUID(),
