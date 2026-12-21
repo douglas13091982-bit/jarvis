@@ -1,0 +1,35 @@
+export const MODEL = 'gemini-4-live'
+export type Command = 'toggle' | 'stop'
+export type TokenResult = {ok:true;token:string} | {ok:false;message:string}
+export type LiveStatus = 'idle'|'connecting'|'listening'|'speaking'|'error'
+export type Rect = {x:number;y:number;width:number;height:number}
+export interface JarvisAPI {
+  configured():Promise<boolean>
+  token():Promise<TokenResult>
+  setup():Promise<void>
+  ready():void
+  subscribe(handler:(command:Command)=>void):()=>void
+  active(value:boolean):void
+}
+export function readEnvKey(contents:string):string {
+  const line=contents.split(/\r?\n/).find(s=>/^\s*(?:export\s+)?GEMINI_API_KEY\s*=/.test(s))
+  if(!line)return ''
+  const val=line.slice(line.indexOf('=')+1).trim()
+  return val.startsWith('"')||val.startsWith("'") ? (val.match(/^(['"])(.*?)\1\s*(?:#.*)?$/)?.[2]??'') : val.replace(/\s+#.*$/,'').trim()
+}
+export function placeWindow(area:Rect,size:{width:number;height:number},saved?:{x:number;y:number}){
+  const x=Number.isFinite(saved?.x)?saved!.x:area.x+area.width-size.width-14
+  const y=Number.isFinite(saved?.y)?saved!.y:area.y+area.height-size.height-14
+  return {x:Math.round(Math.min(Math.max(x,area.x),Math.max(area.x,area.x+area.width-size.width))),y:Math.round(Math.min(Math.max(y,area.y),Math.max(area.y,area.y+area.height-size.height)))}
+}
+export function explainError(code:unknown,details=''):string {
+  const text=String(details).toLowerCase()
+  if(/prepayment|credits.*depleted|billing|payment/.test(text))return 'O projeto Gemini está sem créditos ou com problema de cobrança. Confira o Google AI Studio.'
+  if(code===401||code===403||/api.key.not.valid|unauthenticated|permission.denied|invalid.api.key/.test(text))return 'A chave Gemini foi recusada. Verifique a chave e as permissões do projeto.'
+  if(code===429||/quota|resource.exhausted|rate.limit/.test(text))return 'Limite do Gemini atingido. Aguarde ou confira a cota do seu projeto.'
+  if(code===404||/not.found|unsupported.model/.test(text))return 'O projeto não tem acesso ao Gemini 4 Live. Confira a disponibilidade no AI Studio.'
+  if(/microphone|notallowederror|notfounderror|notreadableerror/.test(text))return 'Não consegui acessar o microfone. Confira o dispositivo e a permissão do Windows.'
+  if(/timeout|aborterror/.test(text))return 'A conexão demorou demais. Tente novamente.'
+  if(code===400)return 'O Gemini recusou a configuração. Confira o modelo e a chave no AI Studio.'
+  return 'Não consegui conectar ao Gemini Live. Confira a internet e tente novamente.'
+}

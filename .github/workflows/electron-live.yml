@@ -1,0 +1,36 @@
+name: Jarvis Live Electron - Etapa 1
+on:
+  workflow_dispatch:
+  push:
+    branches: [feature/gemini-live-reference-upgrade]
+    paths: ['desktop-live/**', '.github/workflows/electron-live.yml']
+permissions:
+  contents: read
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Dependências
+        working-directory: desktop-live
+        run: npm ci --no-audit --no-fund
+      - name: Testes e compilação
+        working-directory: desktop-live
+        run: |
+          npm test
+          npm run build
+      - name: Abrir e fechar a esfera sem chave ou microfone
+        working-directory: desktop-live
+        run: npm run smoke
+      - name: Instalador Windows
+        working-directory: desktop-live
+        run: npm run dist:win
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Jarvis-Live-Windows-x64
+          path: desktop-live/release/*Setup*.exe
+          if-no-files-found: error

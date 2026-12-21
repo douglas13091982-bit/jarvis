@@ -1,0 +1,19 @@
+{
+  "name": "jarvis-live-desktop",
+  "version": "0.14.0",
+  "private": true,
+  "description": "Jarvis Live — assistente flutuante para Windows",
+  "author": "Douglas Jelinsky",
+  "type": "module",
+  "main": "dist-electron/main.cjs",
+  "scripts": {
+    "jarvis": "npm run build && electron .",
+    "build": "tsc --noEmit && vite build && esbuild electron/main.ts electron/preload.ts --bundle --platform=node --format=cjs --external:electron --outdir=dist-electron --out-extension:.js=.cjs",
+    "test": "node --experimental-strip-types --test tests/*.test.ts",
+    "smoke": "electron . --smoke-test",
+    "dist:win": "npm run build && electron-builder --win nsis --x64 --publish never"
+  },
+  "dependencies": {"@google/genai": "^3.7.0", "react": "^19.1.0", "react-dom": "^19.1.0"},
+  "devDependencies": {"@tailwindcss/vite": "^4.1.0", "tailwindcss": "^4.1.0", "@types/node": "^24.0.0", "@types/react": "^19.1.0", "@types/react-dom": "^19.1.0", "electron": "^45.0.0", "electron-builder": "^26.0.12", "esbuild": "^0.25.0", "typescript": "^5.8.3", "vite": "^7.0.0"},
+  "build": {"appId": "br.com.douglasjelinsky.jarvis.live", "productName": "Jarvis Live", "directories": {"output": "release"}, "files": ["dist/**/*", "dist-electron/**/*", "package.json"], "win": {"target": "nsis", "artifactName": "Jarvis-Live-Setup-${version}-${arch}.${ext}"}, "nsis": {"oneClick": false, "allowToChangeInstallationDirectory": true, "createDesktopShortcut": true}}
+}
