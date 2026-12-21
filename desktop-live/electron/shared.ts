@@ -5,7 +5,13 @@ export type TokenResult = { ok: true; token: string } | { ok: false; message: st
 export type LiveStatus = 'idle' | 'connecting' | 'listening' | 'speaking' | 'error'
 export type Rect = { x: number; y: number; width: number; height: number }
 import type { ActionUpdate, ToolResult } from './controls'
+import type { Preferences, Notice, Profile } from './desk'
 export interface JarvisAPI {
+  profile(): Promise<Profile>
+  prefs(): Promise<Preferences>
+  appearance(fn: (p: Preferences) => void): () => void
+  notify(fn: (n: Notice) => void): () => void
+  manage(action: string, args: Record<string, unknown>): Promise<string>
   task(id: string, name: string, args: Record<string, unknown>): Promise<ToolResult>
   answer(id: string, choice: string): Promise<boolean>
   cancel(id?: string): Promise<void>
@@ -49,8 +55,12 @@ export function placeWindow(
   const x = Number.isFinite(saved?.x) ? saved!.x : area.x + area.width - size.width - 14
   const y = Number.isFinite(saved?.y) ? saved!.y : area.y + area.height - size.height - 14
   return {
-    x: Math.round(Math.min(Math.max(x, area.x), Math.max(area.x, area.x + area.width - size.width))),
-    y: Math.round(Math.min(Math.max(y, area.y), Math.max(area.y, area.y + area.height - size.height))),
+    x: Math.round(
+      Math.min(Math.max(x, area.x), Math.max(area.x, area.x + area.width - size.width)),
+    ),
+    y: Math.round(
+      Math.min(Math.max(y, area.y), Math.max(area.y, area.y + area.height - size.height)),
+    ),
   }
 }
 export function explainError(code: unknown, details = ''): string {
@@ -70,6 +80,7 @@ export function explainError(code: unknown, details = ''): string {
   if (/microphone|notallowederror|notfounderror|notreadableerror/.test(text))
     return 'Não consegui acessar o microfone. Confira o dispositivo e a permissão do Windows.'
   if (/timeout|aborterror/.test(text)) return 'A conexão demorou demais. Tente novamente.'
-  if (code === 400) return 'O Gemini recusou a configuração. Confira o modelo e a chave no AI Studio.'
+  if (code === 400)
+    return 'O Gemini recusou a configuração. Confira o modelo e a chave no AI Studio.'
   return 'Não consegui conectar ao Gemini Live. Confira a internet e tente novamente.'
 }

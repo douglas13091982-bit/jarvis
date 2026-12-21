@@ -6,6 +6,8 @@ import {
   type BrowserWindow,
   type IpcMainInvokeEvent,
 } from 'electron'
+import { deskTools } from './desk'
+import type { Organizer } from './organizer'
 import path from 'node:path'
 import { ChromeProfile, WebActions } from './browser'
 import { Supervisor, Refusal, check, field, site, createText, fileName } from './policy'
@@ -26,6 +28,7 @@ const folders = new Map<string, 'desktop' | 'downloads' | 'documents'>([
   ['documentos', 'documents'],
 ])
 export function installAutomation(o: {
+  desk: Organizer
   orb: BrowserWindow
   smoke: boolean
   key: () => string
@@ -130,57 +133,72 @@ export function installAutomation(o: {
       typeof a !== 'object'
     )
       return { error: 'Solicitação indisponível.' }
-    const label = labels[name] + (name === 'chrome' ? ' · ' + String(a.acao).slice(0, 24) : '')
-    return gate.run(id, label, async (w) => {
-      if (name === 'chrome') {
-        const page = await chrome.open()
-        w.signal.throwIfAborted()
-        if (a.acao === 'abrir') {
+    const personal = deskTools.some((t) => t === name)
+    const label =
+      (labels[name] || String(name).replaceAll('_', ' ')) +
+      (name === 'chrome' ? ' · ' + String(a.acao).slice(0, 24) : '')
+    return gate.run(
+      id,
+      label,
+      async (w) => {
+        if (personal) return o.desk.tool(name, a, w)
+        if (name === 'chrome') {
+          const page = await chrome.open()
+          w.signal.throwIfAborted()
+          if (a.acao === 'abrir') {
+            const url = site(a.url)
+            await w.approve('Abrir no Chrome do Jarvis o endereço ' + url + '?')
+          }
+          return web.run(page, a, w)
+        }
+        if (name === 'abrir_programa') {
+          await launch(a.programa)
+          return { abertura_solicitada: true }
+        }
+        if (name === 'abrir_pasta') {
+          const folder = folders.get(a.pasta)
+          check(folder, 'Pasta não permitida.')
+          check(!(await shell.openPath(app.getPath(folder))), 'Não consegui abrir a pasta.')
+          return { aberta: folder }
+        }
+        if (name === 'abrir_site') {
           const url = site(a.url)
-          await w.approve('Abrir no Chrome do Jarvis o endereço ' + url + '?')
+          await w.approve('Abrir ' + url + ' no navegador padrão?')
+          w.signal.throwIfAborted()
+          await shell.openExternal(url)
+          return { abertura_solicitada: true }
         }
-        return web.run(page, a, w)
-      }
-      if (name === 'abrir_programa') {
-        await launch(a.programa)
-        return { abertura_solicitada: true }
-      }
-      if (name === 'abrir_pasta') {
-        const folder = folders.get(a.pasta)
-        check(folder, 'Pasta não permitida.')
-        check(!(await shell.openPath(app.getPath(folder))), 'Não consegui abrir a pasta.')
-        return { aberta: folder }
-      }
-      if (name === 'abrir_site') {
-        const url = site(a.url)
-        await w.approve('Abrir ' + url + ' no navegador padrão?')
-        w.signal.throwIfAborted()
-        await shell.openExternal(url)
-        return { abertura_solicitada: true }
-      }
-      if (name === 'salvar_texto') {
-        const file = fileName(a.nome),
-          text = field(a.texto, 20000)
-        await w.approve('Criar ' + file + ' na Área de Trabalho com ' + text.length + ' caracteres?')
-        return { criado: await createText(app.getPath('desktop'), file, text, w.signal) }
-      }
-      if (name === 'operar_programa') {
-        visualJob = true
-        try {
-          return await operate(a, w, {
-            selected,
-            key: o.key,
-            visible: o.vision,
-            exe: path.join(app.isPackaged ? process.resourcesPath : __dirname, 'JarvisOperator.exe'),
-          })
-        } finally {
-          visualJob = false
+        if (name === 'salvar_texto') {
+          const file = fileName(a.nome),
+            text = field(a.texto, 20000)
+          await w.approve(
+            'Criar ' + file + ' na Área de Trabalho com ' + text.length + ' caracteres?',
+          )
+          return { criado: await createText(app.getPath('desktop'), file, text, w.signal) }
         }
-      }
-      throw new Refusal('Ferramenta inválida.')
-    })
+        if (name === 'operar_programa') {
+          visualJob = true
+          try {
+            return await operate(a, w, {
+              selected,
+              key: o.key,
+              visible: o.vision,
+              exe: path.join(
+                app.isPackaged ? process.resourcesPath : __dirname,
+                'JarvisOperator.exe',
+              ),
+            })
+          } finally {
+            visualJob = false
+          }
+        }
+        throw new Refusal('Ferramenta inválida.')
+      },
+      personal,
+    )
   })
   return {
+    log: gate.log.bind(gate),
     reset,
     stopVisual: () => {
       if (visualJob) gate.cancel()

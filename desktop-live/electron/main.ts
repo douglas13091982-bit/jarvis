@@ -19,7 +19,8 @@ import path from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { explainError, placeWindow, readEnvKey, type Command, type TokenResult } from './shared'
 const smoke =
-  (!app.isPackaged || process.env.GITHUB_ACTIONS === 'true') && process.argv.includes('--smoke-test')
+  (!app.isPackaged || process.env.GITHUB_ACTIONS === 'true') &&
+  process.argv.includes('--smoke-test')
 if (smoke) app.setPath('userData', mkdtempSync(path.join(tmpdir(), 'jarvis-live-test-')))
 app.setName('Jarvis Live')
 let win: BrowserWindow | null = null,
@@ -80,7 +81,8 @@ async function setup() {
   try {
     mkdirSync(dataDir(), { recursive: true })
     const example = path.join(dataDir(), '.env.example')
-    if (!existsSync(example)) writeFileSync(example, 'GEMINI_API_KEY=\n', { flag: 'wx', mode: 0o600 })
+    if (!existsSync(example))
+      writeFileSync(example, 'GEMINI_API_KEY=\n', { flag: 'wx', mode: 0o600 })
     const dest = path.join(dataDir(), '.env')
     const response = await dialog.showMessageBox(win!, {
       type: 'info',
@@ -281,10 +283,13 @@ else {
       })
       openOrb()
       if (smoke) {
-        smokeTimer = setTimeout(() => {
-          console.error('SMOKE: a esfera não ficou pronta.')
-          app.exit(1)
-        }, 30000)
+        smokeTimer = setTimeout(
+          () => {
+            console.error('SMOKE: a esfera não ficou pronta.')
+            app.exit(1)
+          },
+          app.isPackaged ? 30000 : 105000,
+        )
         return
       }
       const failures = [

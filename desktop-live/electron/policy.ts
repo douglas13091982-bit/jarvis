@@ -46,7 +46,11 @@ export async function createText(dir: string, name: string, text: string, signal
   signal.throwIfAborted()
   const file = fileName(name)
   try {
-    await writeFile(path.join(dir, file), field(text, 20000), { flag: 'wx', encoding: 'utf8', signal })
+    await writeFile(path.join(dir, file), field(text, 20000), {
+      flag: 'wx',
+      encoding: 'utf8',
+      signal,
+    })
   } catch (e) {
     if ((e as NodeJS.ErrnoException).code === 'EEXIST')
       throw new Refusal('Esse arquivo já existe. Escolha outro nome.')
@@ -125,9 +129,16 @@ export class Supervisor {
     p.deny()
     return false
   }
-  async run(id: string, label: string, perform: (w: Work) => Promise<Result>): Promise<Result> {
-    if (!this.state.enabled) return { error: 'Ative o controle do PC no Painel, em Ações.' }
-    if (this.job) return { error: 'Já existe uma tarefa em andamento. Aguarde a resposta ou cancele.' }
+  async run(
+    id: string,
+    label: string,
+    perform: (w: Work) => Promise<Result>,
+    personal = false,
+  ): Promise<Result> {
+    if (!personal && !this.state.enabled)
+      return { error: 'Ative o controle do PC no Painel, em Ações.' }
+    if (this.job)
+      return { error: 'Já existe uma tarefa em andamento. Aguarde a resposta ou cancele.' }
     const job = { controller: new AbortController(), id },
       signal = job.controller.signal
     this.job = job

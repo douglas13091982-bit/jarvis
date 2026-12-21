@@ -3,6 +3,7 @@ import type { LiveServerMessage, FunctionCall } from '@google/genai'
 import { explainError, type JarvisAPI, type LiveStatus } from '../electron/shared'
 import { diagramOf, sourcesOf, type Source } from '../electron/features'
 import { appendCaption, pcmToBase64, Playback } from './audio'
+import { Announcer } from './announcer'
 import { Connection } from './connection'
 import { ScreenFeed } from './vision'
 import worklet from './capture.worklet.js?raw'
@@ -44,6 +45,7 @@ export const initial: View = {
 }
 export class LiveController {
   private run: Run | null = null
+  readonly announcer: Announcer
   private pendingId = ''
   private armed = false
   action(update: ActionUpdate) {
@@ -70,7 +72,26 @@ export class LiveController {
   constructor(
     private api: JarvisAPI,
     private notify: (view: View) => void,
-  ) {}
+  ) {
+    this.announcer = new Announcer(
+      api,
+      () =>
+        !!(
+          this.pendingId ||
+          this.run?.playback.playing ||
+          this.run?.user ||
+          this.run?.assistant ||
+          this.view.status === 'connecting'
+        ),
+      (label, level) => {
+        this.update({
+          message: label,
+          level,
+          status: label && this.announcer.speaking ? 'speaking' : this.run ? 'listening' : 'idle',
+        })
+      },
+    )
+  }
   private update(patch: Partial<View>) {
     this.view = { ...this.view, ...patch }
     this.notify(this.view)
@@ -81,7 +102,7 @@ export class LiveController {
     this.toast = setTimeout(() => this.update({ notice: '' }), 6000)
   }
   toggle() {
-    if (this.run) this.stop()
+    if (this.run || this.announcer.speaking) this.stop()
     else void this.start()
   }
   vision(enable: boolean) {
@@ -98,6 +119,7 @@ export class LiveController {
     if (r.connection.session) void r.feed.resume()
   }
   stop(message = '', error = false) {
+    this.announcer.stop()
     const r = this.run
     this.run = null
     if (r) {
@@ -244,7 +266,7 @@ export class LiveController {
       r.silent = capture.createGain()
       r.silent.gain.value = 0
       r.node.port.onmessage = (e: MessageEvent<{ pcm: ArrayBuffer; level: number }>) => {
-        if (!owns() || !connection.session) return
+        if (!owns() || !connection.session || this.announcer.speaking) return
         try {
           connection.session.sendRealtimeInput({
             audio: { data: pcmToBase64(e.data.pcm), mimeType: 'audio/pcm;rate=16000' },
@@ -296,7 +318,7 @@ export class LiveController {
             : { error: 'Use um título e de dois a seis passos.' }
       }
     } catch {
-      response = { error: 'Falha ao mostrar o cartão.' }
+      response = { error: 'Falha ao executar a ferramenta solicitada.' }
     }
     if (this.run !== r || r.connection.session !== session || (call.id && r.cancelled.has(call.id)))
       return

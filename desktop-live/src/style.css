@@ -602,3 +602,203 @@ button:focus-visible {
 .caption:has(.action-line) p {
   -webkit-line-clamp: 1;
 }
+.panel nav {
+  gap: clamp(10px, 2.4vw, 26px);
+  overflow-x: auto;
+  flex-shrink: 0;
+}
+.panel nav button {
+  white-space: nowrap;
+}
+[data-size='Pequena'] .orb {
+  width: 122px;
+  height: 122px;
+}
+[data-size='Grande'] .orb {
+  width: 185px;
+  height: 185px;
+}
+[data-size='Grande'] .drag-zone {
+  height: 18px;
+}
+[data-size='Grande'] .strip {
+  margin-top: 3px;
+}
+[data-theme='Violeta'] .orb:not(.error) {
+  filter: hue-rotate(75deg) drop-shadow(0 0 10px #895eea80);
+}
+[data-theme='Esmeralda'] .orb:not(.error) {
+  filter: hue-rotate(-47deg) drop-shadow(0 0 10px #32daad66);
+}
+[data-theme='Âmbar'] .orb:not(.error) {
+  filter: hue-rotate(202deg) drop-shadow(0 0 10px #ffaa3366);
+}
+.panel h2 {
+  font-weight: 600;
+  font-size: 16px;
+  color: #e8f9ff;
+}
+.desk-head,
+.customize,
+.row,
+.voice-row,
+.routine {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.desk-head {
+  margin: 18px 0;
+}
+.desk-head h2,
+.voice-row > div {
+  margin-right: auto;
+}
+.files {
+  display: grid;
+  grid-template-columns: 30% 1fr;
+  flex: 1;
+  min-height: 0;
+  gap: 14px;
+}
+.files > div,
+.files aside,
+.extras form {
+  overflow: auto;
+  min-width: 0;
+  border-radius: 14px;
+  background: #0e1d29;
+  border: 1px solid #20364a;
+  padding: 20px;
+}
+.files aside {
+  padding: 7px;
+}
+.files button,
+.desk-head button,
+.extras button,
+.extras input,
+.extras select {
+  background: #102534;
+  color: #cde6f4;
+  border-radius: 8px;
+  padding: 8px 13px;
+  border: 1px solid #2a475d;
+  font-size: 13px;
+}
+.files button {
+  display: block;
+  width: 100%;
+  text-align: left;
+  background: transparent;
+  border-color: transparent;
+  overflow-wrap: anywhere;
+  padding: 13px;
+}
+.files small,
+.routine span {
+  display: block;
+  color: #90b0c3;
+  margin-top: 3px;
+}
+.files pre {
+  font:
+    14px/1.8 'Segoe UI',
+    sans-serif;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  color: #c0d7e2;
+  margin-top: 16px;
+}
+.extras {
+  overflow: auto;
+  min-height: 0;
+}
+.customize {
+  margin-top: 20px;
+  flex-wrap: wrap;
+  justify-content: center;
+}
+.customize > div:last-child {
+  flex: 1;
+  min-width: 300px;
+}
+.demo {
+  display: grid;
+  place-items: center;
+  width: 206px;
+  height: 206px;
+}
+.row {
+  flex-wrap: wrap;
+  margin-top: 14px;
+  gap: 7px;
+}
+.row i {
+  display: inline-block;
+  height: 9px;
+  width: 9px;
+  border-radius: 50%;
+  margin-right: 7px;
+}
+.extras .row button {
+  padding: 7px 10px;
+}
+.extras p {
+  font-size: 13px;
+  color: #a3bdca;
+}
+.extras select {
+  width: 160px;
+}
+.extras button:hover,
+.desk-head button:hover,
+.files button:hover {
+  background: #1a3548;
+}
+.extras button[aria-pressed='true'],
+.files button[aria-pressed='true'],
+.extras .save {
+  background: #123948;
+  border-color: #46a9ad;
+  color: #a6fbec;
+}
+.extras button.erase {
+  color: #ffb9be;
+  border-color: #68404b;
+  background: #301e2a;
+}
+.extras form {
+  margin-bottom: 18px;
+}
+.extras form .row:first-child {
+  margin: 0;
+}
+.extras input:not([type='time']) {
+  flex: 1;
+  min-width: 140px;
+}
+.extras input {
+  color-scheme: dark;
+}
+.extras .save {
+  margin-left: auto;
+}
+.routine {
+  align-items: flex-start;
+  gap: 25px;
+}
+.routine strong {
+  font-size: 23px;
+  color: #7ee7dd;
+  letter-spacing: -0.5px;
+}
+.routine h2 {
+  overflow-wrap: anywhere;
+}
+.routine > div {
+  min-width: 0;
+}
+.routine span {
+  font-size: 12px;
+}

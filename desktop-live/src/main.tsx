@@ -8,6 +8,7 @@ declare global {
     jarvisLive: JarvisAPI
   }
 }
+import { defaults } from '../electron/desk'
 import { Panel, Card } from './panel'
 const text = {
   idle: 'Em espera',
@@ -17,6 +18,7 @@ const text = {
   error: 'Atenção',
 }
 function App() {
+  const [prefs, setPrefs] = useState(defaults)
   const [view, setView] = useState(initial)
   const [action, setAction] = useState<import('../electron/controls').ActionUpdate>({
     current: '',
@@ -27,6 +29,9 @@ function App() {
     if (!window.jarvisLive) return
     const c = new LiveController(window.jarvisLive, setView)
     controller.current = c
+    void window.jarvisLive.prefs().then(setPrefs)
+    const appearance = window.jarvisLive.appearance(setPrefs)
+    const notices = window.jarvisLive.notify((n) => c.announcer.add(n))
     const unsubscribe = window.jarvisLive.actions((update) => {
       c.action(update)
       setAction(update)
@@ -40,6 +45,8 @@ function App() {
     return () => {
       off()
       unsubscribe()
+      appearance()
+      notices()
       c.stop()
       controller.current = null
     }
@@ -47,6 +54,8 @@ function App() {
   return (
     <main
       className="flex h-screen flex-col items-center justify-start select-none"
+      data-theme={prefs.theme}
+      data-size={prefs.size}
       data-state={view.status}
       data-vision={view.vision}
     >

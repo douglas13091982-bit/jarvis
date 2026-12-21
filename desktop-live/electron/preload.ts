@@ -1,6 +1,19 @@
 import { contextBridge, ipcRenderer } from 'electron'
 import type { Command, JarvisAPI } from './shared'
 const api: JarvisAPI = {
+  profile: () => ipcRenderer.invoke('desk:profile'),
+  prefs: () => ipcRenderer.invoke('desk:prefs'),
+  manage: (action, args) => ipcRenderer.invoke('desk:manage', action, args),
+  appearance(fn) {
+    const cb = (_: Electron.IpcRendererEvent, p: import('./desk').Preferences) => fn(p)
+    ipcRenderer.on('desk:appearance', cb)
+    return () => ipcRenderer.removeListener('desk:appearance', cb)
+  },
+  notify(fn) {
+    const cb = (_: Electron.IpcRendererEvent, n: import('./desk').Notice) => fn(n)
+    ipcRenderer.on('desk:notify', cb)
+    return () => ipcRenderer.removeListener('desk:notify', cb)
+  },
   task: (id, name, args) => ipcRenderer.invoke('pc:task', id, name, args),
   answer: (id, answer) => ipcRenderer.invoke('pc:answer', id, answer),
   cancel: (id) => ipcRenderer.invoke('pc:cancel', id),

@@ -1,3 +1,5 @@
+import { tabs } from '../electron/desk'
+import { DeskPanel } from './desk'
 import { useEffect, useState } from 'react'
 import type { Diagram, Snapshot } from '../electron/features'
 const api = window.jarvisLive
@@ -10,7 +12,9 @@ const date = (at: number) =>
   })
 export function Panel() {
   const [book, setBook] = useState<Snapshot>()
-  const [tab, setTab] = useState<'Memória' | 'Histórico' | 'Fontes' | 'Ações'>('Memória')
+  const [tab, setTab] = useState<
+    'Memória' | 'Histórico' | 'Fontes' | 'Ações' | (typeof tabs)[number]
+  >('Memória')
   const [query, filter] = useState('')
   const [pending, confirm] = useState('')
   const [error, warn] = useState('')
@@ -81,13 +85,15 @@ export function Panel() {
         </div>
       </header>
       <nav>
-        {(['Memória', 'Histórico', 'Fontes', 'Ações'] as const).map((t) => (
+        {(['Memória', 'Histórico', 'Fontes', 'Ações', ...tabs] as const).map((t) => (
           <button aria-pressed={tab === t} key={t} onClick={() => select(t)}>
             {t}
           </button>
         ))}
       </nav>
-      {tab === 'Ações' ? (
+      {tabs.some((t) => t === tab) ? (
+        book && <DeskPanel key={tab} desk={book.desk} tab={tab as (typeof tabs)[number]} />
+      ) : tab === 'Ações' ? (
         <Actions book={book} />
       ) : (
         <>
@@ -233,7 +239,12 @@ export function Card() {
                   </text>
                 ))}
                 {i < data.steps.length - 1 && (
-                  <path d="M160 39v11m-4-5 4 5 4-5" fill="none" stroke="#63dddb" strokeWidth="1.5" />
+                  <path
+                    d="M160 39v11m-4-5 4 5 4-5"
+                    fill="none"
+                    stroke="#63dddb"
+                    strokeWidth="1.5"
+                  />
                 )}
               </g>
             ))}
@@ -266,7 +277,9 @@ function Actions({ book }: { book?: Snapshot }) {
     try {
       const list = await api.windows()
       setWindows(list)
-      setMessage(list.length ? 'Escolha a janela que deseja operar.' : 'Não há janelas disponíveis.')
+      setMessage(
+        list.length ? 'Escolha a janela que deseja operar.' : 'Não há janelas disponíveis.',
+      )
     } catch {
       setMessage('Não consegui listar as janelas.')
     }
@@ -347,8 +360,8 @@ function Actions({ book }: { book?: Snapshot }) {
         )}
       </section>
       <footer>
-        O operador visual usa o monitor principal com a visão ligada e pode gerar cobrança adicional no
-        Gemini. Revise cada ação antes de confirmar.
+        O operador visual usa o monitor principal com a visão ligada e pode gerar cobrança adicional
+        no Gemini. Revise cada ação antes de confirmar.
       </footer>
     </>
   )

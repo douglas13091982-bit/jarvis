@@ -13,6 +13,9 @@ import {
 import path from 'node:path'
 import { diagramOf, selectPrimary, type Diagram } from './features'
 import { installAutomation } from './automation'
+import { Organizer } from './organizer'
+import { Refusal } from './policy'
+import type { Notice, Preferences, Routine } from './desk'
 import { Notebook } from './journal'
 import type { Command } from './shared'
 type Event = IpcMainEvent | IpcMainInvokeEvent
@@ -24,6 +27,11 @@ export function installFeatures(
   key: () => string,
 ) {
   const book = new Notebook(app.getPath('userData'), safeStorage)
+  const desk = new Organizer(app.getPath('userData'))
+  let locked = false,
+    suspended = false,
+    closed = false,
+    testNotice = ''
   let panel: BrowserWindow | null = null,
     card: BrowserWindow | null = null,
     drawing: Diagram | null = null
@@ -47,13 +55,60 @@ export function installFeatures(
   }
   const automation = installAutomation({
     orb,
+    desk,
     smoke,
     key,
     fromOrb,
     fromPanel,
     refresh,
     voice: () => active,
-    vision: () => vision && active && orb.isVisible() && screen.getPrimaryDisplay().id === primaryId,
+    vision: () =>
+      vision && active && orb.isVisible() && screen.getPrimaryDisplay().id === primaryId,
+  })
+  function announce(n: Notice) {
+    if (locked || suspended || closed || orb.isDestroyed()) return
+    if (!orb.isVisible()) orb.showInactive()
+    if (smoke) {
+      testNotice = n.label
+      return
+    }
+    book.record({ user: '', assistant: n.label, sources: [] }, false)
+    orb.webContents.send('desk:notify', n)
+    refresh()
+  }
+  function fire(r: Routine) {
+    const n = desk.notice(r)
+    automation.log(n.label, 'work')
+    announce(n)
+  }
+  function tick() {
+    if (locked || suspended || closed) return
+    try {
+      for (const r of desk.due(new Date())) fire(r)
+    } catch {
+      automation.log('Não consegui processar a rotina. Confira a pasta de dados.', 'error')
+    }
+  }
+  const clock = setInterval(tick, smoke ? 500 : 10000)
+  if (!smoke) orb.webContents.once('did-finish-load', tick)
+  ipcMain.handle('desk:profile', (e) => (fromOrb(e) ? desk.profile() : null))
+  ipcMain.handle('desk:prefs', (e) => (fromOrb(e) ? desk.snapshot().prefs : null))
+  ipcMain.handle('desk:manage', async (e, action, a) => {
+    if (!fromPanel(e) || !a || typeof a !== 'object') return 'Acesso indisponível.'
+    try {
+      if (action === 'folder') {
+        if (smoke || (await shell.openPath(desk.dir(a.kind)))) return 'Falha ao abrir a pasta.'
+      } else if (action === 'prefs') {
+        desk.set(a as Preferences)
+        orb.webContents.send('desk:appearance', desk.snapshot().prefs)
+      } else if (action === 'add') desk.add(a.hora, a.dias, a.tarefa)
+      else if (action === 'test') fire(desk.get(a.id))
+      else if (action !== 'reload') desk.change(a.id, action)
+      refresh()
+      return ''
+    } catch (err) {
+      return err instanceof Refusal ? err.message : 'Não consegui salvar. Confira a pasta de dados.'
+    }
   })
   function dismiss() {
     clearTimeout(timer)
@@ -103,7 +158,16 @@ export function installFeatures(
       backgroundColor: '#09121b',
       autoHideMenuBar: true,
       ...(isCard
-        ? { x, y, width, height, alwaysOnTop: true, frame: false, resizable: false, skipTaskbar: true }
+        ? {
+            x,
+            y,
+            width,
+            height,
+            alwaysOnTop: true,
+            frame: false,
+            resizable: false,
+            skipTaskbar: true,
+          }
         : { width: 850, height: 655, minWidth: 550, minHeight: 440 }),
       webPreferences: {
         preload: path.join(__dirname, 'preload.cjs'),
@@ -156,7 +220,14 @@ export function installFeatures(
   })
   ipcMain.handle('book:read', (e) =>
     fromPanel(e)
-      ? { ...book.data, active, vision, available: book.available, control: automation.snapshot() }
+      ? {
+          ...book.data,
+          desk: desk.snapshot(),
+          active,
+          vision,
+          available: book.available,
+          control: automation.snapshot(),
+        }
       : null,
   )
   ipcMain.handle('book:memories', (e) =>
@@ -237,8 +308,22 @@ export function installFeatures(
     dismiss()
     panel?.destroy()
   })
-  powerMonitor.on('lock-screen', end)
-  powerMonitor.on('suspend', end)
+  powerMonitor.on('lock-screen', () => {
+    locked = true
+    end()
+  })
+  powerMonitor.on('unlock-screen', () => {
+    locked = false
+    tick()
+  })
+  powerMonitor.on('suspend', () => {
+    suspended = true
+    end()
+  })
+  powerMonitor.on('resume', () => {
+    suspended = false
+    tick()
+  })
   screen.on('display-removed', () => {
     disable()
     send('blind')
@@ -248,7 +333,11 @@ export function installFeatures(
     send('blind')
   })
   return {
-    shutdown: automation.close,
+    shutdown: () => {
+      closed = true
+      clearInterval(clock)
+      return automation.close()
+    },
     showPanel,
     toggleVision,
     end,
@@ -290,7 +379,47 @@ export function installFeatures(
           const rendered = await card.webContents.executeJavaScript(
             "!!document.querySelector('svg') && document.body.innerText.includes('Teste local')",
           )
-          if (ok && rendered && book.forget(book.data.memories[0].id) && book.clear()) return
+          if (ok && rendered && book.forget(book.data.memories[0].id) && book.clear()) {
+            const wc = panel.webContents
+            const testTab = async (name: string, needle: string) => {
+              await wc.executeJavaScript(
+                "Array.from(document.querySelectorAll('nav button')).find(b=>b.textContent===" +
+                  JSON.stringify(name) +
+                  ').click()',
+              )
+              for (let attempt = 0; attempt < 40; attempt++) {
+                if (
+                  await wc.executeJavaScript(
+                    'document.body.innerText.includes(' + JSON.stringify(needle) + ')',
+                  )
+                )
+                  return
+                await new Promise((ok) => setTimeout(ok, 100))
+              }
+              throw Error('Falha no painel ' + name)
+            }
+            await testTab('Skills', 'Responder comentário')
+            await testTab('Notas', '09:30: gravar vídeo')
+            await testTab('Ajustes', 'Charon')
+            console.log('Painel OK - skills, agenda e ajustes')
+            if (!app.isPackaged) {
+              const when = new Date(Date.now() + 60000)
+              // Wait until one minute before the target minute rolls over in local wall time.
+              const routine = desk.add(
+                when.toTimeString().slice(0, 5),
+                [when.getDay()],
+                'Bom dia de teste',
+              )
+              refresh()
+              await testTab('Rotinas', 'Bom dia de teste')
+              for (let n = 0; n < 135 && !testNotice; n++)
+                await new Promise((ok) => setTimeout(ok, 500))
+              if (testNotice !== 'Rotina · Bom dia de teste' || !desk.get(routine.id).ultimaVez)
+                throw Error('Relógio da rotina')
+              console.log('ROTINA OK - próximo minuto, sem microfone, Gemini ou Claude')
+            }
+            return
+          }
         }
         await new Promise((resolve) => setTimeout(resolve, 100))
       }

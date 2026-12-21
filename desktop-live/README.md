@@ -1,10 +1,10 @@
-# Jarvis Live 0.16.0 para Windows x64
+# Jarvis Live 0.17.0 para Windows x64
 
-Terceira etapa do [roteiro de Matheus Battisti](https://gist.github.com/matheusbattisti/e33b36bebbf11750c8ec53f0d8f1b912). O aplicativo usa Electron, React, Tailwind, TypeScript e o SDK JS do Gemini Live. A versão 0.16.0 atualiza o Jarvis Live 0.15. O Jarvis Desktop com motor Python permanece em outra pasta do repositório.
+Quarta etapa do [roteiro de Matheus Battisti](https://gist.github.com/matheusbattisti/e33b36bebbf11750c8ec53f0d8f1b912). O aplicativo usa Electron, React, Tailwind, TypeScript e o SDK JS do Gemini Live. A versão 0.17.0 atualiza o Jarvis Live 0.15. O Jarvis Desktop com motor Python permanece em outra pasta do repositório.
 
 ## Instalação
 
-Extraia o ZIP do fluxo **Jarvis Live Electron - Etapa 3**. Abra `Jarvis-Live-Setup-0.16.0-x64.exe` e inicie Jarvis Live. O instalador não tem assinatura digital. O diretório de configurações permanece o mesmo da 0.15.
+Extraia o ZIP do fluxo **Jarvis Live Electron - Etapa 4**. Abra `Jarvis-Live-Setup-0.17.0-x64.exe` e inicie Jarvis Live. O instalador não tem assinatura digital. O diretório de configurações permanece o mesmo da 0.15.
 
 Se faltar a chave, clique com o botão direito na esfera e escolha **Configurar Gemini**. Ao abrir a pasta, copie `.env.example` para `.env`, sem extensão .txt, e coloque a [chave do Google AI Studio](https://aistudio.google.com/apikey) depois de `GEMINI_API_KEY=`. A variável de ambiente do Windows com esse nome tem prioridade. Mantenha o arquivo privado. A interface de voz recebe um token temporário. O modelo é `gemini-4-live`. Use fones para reduzir o eco.
 

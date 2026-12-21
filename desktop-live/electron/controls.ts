@@ -5,7 +5,9 @@ export type ActionState = {
 }
 export type ToolResult = Record<string, unknown>
 export type ActionUpdate = { current: string; pending: ActionState['pending']; result?: ToolResult }
+import { deskTools } from './desk.ts'
 export const computerTools = [
+  ...deskTools,
   'chrome',
   'abrir_programa',
   'abrir_pasta',

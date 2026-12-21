@@ -4,6 +4,7 @@ export type Diagram = { title: string; steps: string[] }
 export type Memory = { id: string; at: number; text: string }
 export type Journal = { memories: Memory[]; history: (Turn & { at: number })[] }
 export type Snapshot = Journal & {
+  desk: import('./desk').Desk
   control: import('./controls').ActionState & { selected?: string }
   available: boolean
   active: boolean
@@ -54,7 +55,9 @@ export function memoryOf(text: string) {
     !fact ||
     fact.endsWith('?') ||
     fact.length > 400 ||
-    /\b(senhas?|password|pin|token|cpf|cvv|chave (?:de )?api|cartão de crédito)\b|\d{10,}/iu.test(fact)
+    /\b(senhas?|password|pin|token|cpf|cvv|chave (?:de )?api|cartão de crédito)\b|\d{10,}/iu.test(
+      fact,
+    )
   )
     return ''
   return fact
@@ -64,7 +67,11 @@ export function cleanTurn(input: unknown): Turn | null {
   if (typeof t?.user !== 'string' || typeof t.assistant !== 'string') return null
   const sources = sourcesOf(t.sources)
   if (!t.user.trim() && !t.assistant.trim() && !sources.length) return null
-  return { user: t.user.trim().slice(0, 4000), assistant: t.assistant.trim().slice(0, 8000), sources }
+  return {
+    user: t.user.trim().slice(0, 4000),
+    assistant: t.assistant.trim().slice(0, 8000),
+    sources,
+  }
 }
 export function selectPrimary<T extends { display_id: string }>(
   items: T[],
@@ -80,7 +87,9 @@ export function canRetry(attempt: number, code: number, reason: string) {
   return (
     attempt < 3 &&
     ![1008, 400, 401, 403, 404, 429].includes(code) &&
-    !/quota|billing|credit|permission|unauthenticated|api.key|invalid.argument|not.found/i.test(reason)
+    !/quota|billing|credit|permission|unauthenticated|api.key|invalid.argument|not.found/i.test(
+      reason,
+    )
   )
 }
 export const contextFor = (memories: string[]) =>
