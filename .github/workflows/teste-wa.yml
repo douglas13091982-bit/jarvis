@@ -1,0 +1,29 @@
+name: WhatsApp 016
+on:
+  push:
+    branches: ["build/teste-whatsapp-016-587921a"]
+permissions:
+  contents: read
+jobs:
+  whatsapp:
+    runs-on: windows-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: python -m pip install -e ".[dev,navegador]"
+      - name: Conferir código
+        run: |
+          ruff check .
+          ruff format --diff .
+      - name: Conferir leitura, busca e envio no Edge com conversas simuladas
+        if: always()
+        run: |
+          python -m pytest -v tests/test_whatsapp.py --junitxml=qa.xml
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          [xml]$qa = Get-Content qa.xml
+          if ([int]$qa.testsuites.testsuite.skipped -ne 0) { throw "Teste de navegador pulado" }

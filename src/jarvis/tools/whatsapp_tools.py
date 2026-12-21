@@ -66,63 +66,114 @@ SELETORES: dict[str, str] = {
         'canvas[aria-label*="QR" i], [data-ref] canvas, '
         '[data-testid="qrcode"], [data-testid="qrcode"] canvas'
     ),
-    "busca": "#side div[contenteditable='true']",
-    "linhas": "#pane-side :is([role='listitem'], [role='row'], [role='listcell'])",
-    "caixa": "#main footer div[contenteditable='true']",
-    "titulo": "#main header span[title]",
-    "saidas": "#main .message-out",
+    # A busca pode ser um input ou um editor e pode estar fora de #side.
+    "busca": (
+        ":is(#side, [data-testid='chat-list-search'], [role='search']) "
+        ":is(input:not([type]), input[type='text'], input[type='search'], "
+        "[contenteditable='true'], [contenteditable='plaintext-only']):visible, "
+        ":is(input, [contenteditable='true'], [contenteditable='plaintext-only'])"
+        ":is([role='searchbox'], [aria-label*='pesquis' i], [aria-label*='buscar' i], "
+        "[aria-label*='search' i], [placeholder*='pesquis' i], [placeholder*='buscar' i], "
+        "[placeholder*='search' i], [data-testid='chat-list-search'])"
+        ":not(#main *, [role='dialog'] *):visible"
+    ),
+    "linhas": (
+        "#pane-side :is([role='listitem'], [role='row'], [role='listcell'], "
+        "[data-testid='cell-frame-container'], [data-testid='chat-list-item'])"
+    ),
+    "caixa": (
+        "#main footer :is([contenteditable='true'], [contenteditable='plaintext-only'], "
+        "textarea):visible"
+    ),
+    "enviar": (
+        "#main footer :is(button, [role='button']):is([aria-label='Enviar' i], "
+        "[aria-label='Send' i], :has([data-icon='send']), :has([data-icon='wds-ic-send-filled']))"
+        ":visible"
+    ),
 }
 
+_JS_NOME = r"""
+el => {
+  if (!el) return '';
+  for (const seletor of [
+    '[data-testid="conversation-info-header-chat-title"]', '[data-testid="chat-title"]',
+    '[data-testid="cell-frame-title"]', 'span[title]', 'span[dir="auto"]'
+  ]) {
+    const t = Array.from(el.querySelectorAll(seletor)).find(n => n.getClientRects().length);
+    if (t) {
+      const valor = t.getAttribute('title') || t.innerText || '';
+      if (valor.trim()) return valor.replace(/[\u200e\u200f\u202a-\u202e\u2066-\u2069]/g,'').trim();
+    }
+  }
+  return '';
+}
+"""
+_JS_TITULO = "() => (" + _JS_NOME + ")(document.querySelector('#main header'))"
 _JS_LINHAS = """
 (seletor) => {
+  const nomeDaLinha = (""" + _JS_NOME + r""");
   const todas = Array.from(document.querySelectorAll(seletor));
   const linhas = todas.filter(l => !l.parentElement.closest(seletor) && l.getClientRects().length);
   return linhas.map(el => {
-    const t = el.querySelector('span[title]');
+    const nome = nomeDaLinha(el);
+    let nao = 0;
+    for (const b of el.querySelectorAll('[aria-label], [data-testid="icon-unread-count"]')) {
+      const label = b.getAttribute('aria-label') || '';
+      if (/n[aã]o\s*lid|unread/i.test(label) || b.dataset.testid === 'icon-unread-count') {
+        nao = Number((label + ' ' + b.innerText).match(/\d+/)?.[0] || 1);
+        break;
+      }
+    }
+    const partes = (el.innerText || '').split('\n').map(s => s.trim()).filter(Boolean);
     const folhas = Array.from(el.querySelectorAll('span, div')).filter(n => !n.querySelector('*'))
       .map(n => (n.innerText || '').trim()).filter(Boolean);
-    const partes = folhas.length ? folhas :
-      (el.innerText || '').split('\\n').map(s => s.trim()).filter(Boolean);
-    const nome = (t && (t.getAttribute('title') || t.innerText)) || partes[0] || '';
-    let nao = 0;
-    for (const b of el.querySelectorAll('[aria-label]')) {
-      const m = (b.getAttribute('aria-label') || '').match(
-        /(\\d+)\\s*(mensagens?\\s*n[aã]o\\s*lidas?|unread)/i);
-      if (m) { nao = parseInt(m[1], 10); break; }
-    }
-    const previa = partes.filter(p => p !== nome && !/^\\d{1,2}:\\d{2}$/.test(p) &&
-      !/^(hoje|ontem|today|yesterday)$/i.test(p) && !/^\\d{1,3}$/.test(p) &&
-      !/^\\d{1,2}\\/\\d{1,2}\\/\\d{2,4}$/.test(p))[0] || '';
-    return {indice: todas.indexOf(el), nome: nome.trim(),
-            nao_lidas: nao, previa: previa.slice(0, 120)};
-  });
+    const previa = (folhas.length ? folhas : partes).filter(p => p !== nome &&
+      !/^\d{1,2}:\d{2}$/.test(p) && !/^(hoje|ontem|today|yesterday)$/i.test(p) &&
+      !/^\d{1,3}$/.test(p) && !/^\d{1,2}\/\d{1,2}\/\d{2,4}$/.test(p))[0] || '';
+    return {indice: todas.indexOf(el), nome, nao_lidas: nao, previa: previa.slice(0,120)};
+  }).filter(l => l.nome);
 }
 """
-_JS_MENSAGENS = """
+
+_JS_MENSAGENS = r"""
 (limite) => {
-  const itens = Array.from(document.querySelectorAll('#main div[data-pre-plain-text]'));
-  return itens.slice(-limite).map(el => {
-    const pre = el.getAttribute('data-pre-plain-text') || '';
-    const m = pre.match(/^\\[([^\\]]*)\\]\\s*(.*?):\\s*$/s);
-    const txt = el.querySelector('span.selectable-text');
+  const seletor = '#main :is(.message-in, .message-out, [data-pre-plain-text], ' +
+     '[data-id^="true_"], [data-id^="false_"])';
+  const itens = Array.from(document.querySelectorAll(seletor))
+    .filter(n => !n.parentElement.closest(seletor) && n.getClientRects().length);
+  return itens.map(el => {
+    const info = el.hasAttribute('data-pre-plain-text') ? el :
+      el.querySelector('[data-pre-plain-text]');
+    const pre = info?.getAttribute('data-pre-plain-text') || '';
+    const m = pre.match(/^\[([^\]]*)\]\s*(.*?):\s*$/s);
+    const txt = (info || el).querySelector('.selectable-text, [data-testid="msg-text"]');
+    const id = el.getAttribute('data-id') || el.querySelector('[data-id]')?.dataset.id;
+    const saida = el.matches('.message-out') || el.querySelector('.message-out') ||
+      id?.startsWith('true_');
     return {
-      de: el.closest('.message-out') ? 'eu' : 'contato',
-      quando: m ? m[1] : '',
-      autor: m ? m[2] : '',
-      texto: ((txt && txt.innerText) || el.innerText || '').trim()
+      de: saida ? 'eu' : 'contato', quando: m ? m[1] : '', autor: m ? m[2] : '',
+      texto: ((txt || info)?.innerText || '').replace(/\u00a0/g,' ').trim(), id: id || null
     };
-  });
+  }).filter(m => m.texto).slice(-limite);
 }
 """
-_JS_ULTIMA_SAIDA = """
-() => {
-  const s = Array.from(document.querySelectorAll('#main .message-out'));
-  const u = s[s.length - 1];
-  const txt = u && u.querySelector('span.selectable-text');
-  return {total: s.length, texto: txt ? txt.innerText.trim() : '',
-          id: u?.closest('[data-id]')?.getAttribute('data-id') || null};
-}
-"""
+_JS_ULTIMA_SAIDA = (
+    "() => { const s = ("
+    + _JS_MENSAGENS
+    + ")(1000).filter(m => m.de === 'eu'); const u = s.at(-1); "
+    "return {total:s.length, texto:u?.texto || '', id:u?.id || null}; }"
+)
+_JS_VALOR = r"""el => (el.value ?? el.innerText ?? '')
+  .replace(/\u00a0/g, ' ').replace(/[\u200b\ufeff]/g, '').trim()"""
+MSG_LISTA = (
+    "O WhatsApp abriu, mas ainda não consegui ler a lista. "
+    "Selecione Conversas, aguarde a sincronização e tente de novo."
+)
+MSG_BUSCA = (
+    "Não encontrei o campo de pesquisa. Abra a aba Conversas no WhatsApp e deixe o "
+    "contato visível na lista. Depois peça pelo nome completo como aparece ali."
+)
+MSG_FECHOU = "A janela do WhatsApp fechou. Peça para abrir o WhatsApp novamente."
 
 
 class ErroWhatsApp(Exception):
@@ -348,72 +399,126 @@ class SessaoWhatsAppWeb:
             raise ErroWhatsApp(MSG_QR)
 
     # --- leitura
-    def nao_lidas(self) -> list[dict[str, Any]]:
-        self._exigir_login()
+    def _linhas(self) -> list[dict[str, Any]]:
         return list(self._page.evaluate(_JS_LINHAS, SELETORES["linhas"]))
 
+    def _busca(self) -> Any:
+        loc = self._page.locator(SELETORES["busca"])
+        return loc.first if loc.count() == 1 else None
+
+    def diagnostico(self) -> str:
+        """Somente contagens no painel, sem expor nomes ou prévias de mensagens."""
+        linhas = self._aguardar_lista()
+        if not linhas:
+            return MSG_LISTA
+        busca = "Pesquisa disponível." if self._busca() else "Só a lista está disponível."
+        return f"WhatsApp conectado. Conversas visíveis reconhecidas: {len(linhas)}. {busca}"
+
+    def _aguardar_lista(self) -> list[dict[str, Any]]:
+        for _ in range(15):
+            linhas = self._linhas()
+            if linhas:
+                return linhas
+            self._page.wait_for_timeout(200)
+        return self._linhas()
+
+    def nao_lidas(self) -> list[dict[str, Any]]:
+        self._exigir_login()
+        linhas = self._aguardar_lista()
+        if not linhas:
+            raise ErroWhatsApp(MSG_LISTA)
+        return linhas
+
     def titulo_aberto(self) -> str:
-        loc = self._page.locator(SELETORES["titulo"])
-        if loc.count() == 0:
-            return ""
-        return (loc.first.get_attribute("title") or loc.first.inner_text() or "").strip()
+        return str(self._page.evaluate(_JS_TITULO))
 
     def mensagens(self, limite: int) -> list[dict[str, Any]]:
         self._exigir_login()
-        return list(self._page.evaluate(_JS_MENSAGENS, int(limite)))
+        titulo = self.titulo_aberto()
+        for _ in range(16):
+            itens = list(self._page.evaluate(_JS_MENSAGENS, int(limite)))
+            if not titulo or titulo != self.titulo_aberto():
+                raise ErroWhatsApp(MSG_MUDOU)
+            if itens:
+                for item in itens:
+                    item.pop("id", None)
+                return itens
+            self._page.wait_for_timeout(200)
+        return []
 
-    # --- conversa
+    def _pesquisar(self, busca: Any, contato: str) -> list[dict[str, Any]]:
+        # Digitação restrita ao controle de pesquisa. Nunca usar o teclado global.
+        busca.fill(contato, timeout=4000)
+        anterior = None
+        estavel = 0
+        for passo in range(30):
+            self._page.wait_for_timeout(200)
+            if normalizar(busca.evaluate(_JS_VALOR)) != normalizar(contato):
+                raise ErroWhatsApp("O campo de pesquisa mudou. Confira a janela do WhatsApp.")
+            linhas = self._linhas()
+            titulos = [l["nome"] for l in linhas]
+            estavel = estavel + 1 if titulos == anterior else 0
+            anterior = titulos
+            if passo >= 5 and estavel >= 3 and escolher_contato(contato, titulos)[1]:
+                return linhas
+        return linhas
+
     def abrir_conversa(self, contato: str) -> tuple[str, list[str]]:
-        """Procura o contato e abre a conversa. Devolve (status, nomes) como ``escolher_contato``.
-
-        Em "ok" devolve o nome da conversa aberta; em "varios", os nomes parecidos.
-        """
+        """Prefere o nome exato visível, sem depender da existência de um campo de busca."""
         self._exigir_login()
-        busca = self._page.locator(SELETORES["busca"]).first
-        busca.click()
-        self._page.keyboard.press("Control+A")
-        self._page.keyboard.press("Backspace")
-        self._page.keyboard.insert_text(contato)
-        self._page.wait_for_timeout(1200)
-        linhas = list(self._page.evaluate(_JS_LINHAS, SELETORES["linhas"]))
-        titulos = [str(linha["nome"]) for linha in linhas]
+        linhas = self._aguardar_lista()
+        titulos = [l["nome"] for l in linhas]
         status, indices = escolher_contato(contato, titulos)
-        if status != "ok":
-            self._limpar_busca()
-            return status, [titulos[i] for i in indices]
-        escolhido = titulos[indices[0]]
-        alvo = self._page.locator(SELETORES["linhas"]).nth(linhas[indices[0]]["indice"])
+        exato = indices and normalizar(titulos[indices[0]]) == normalizar(contato)
+        busca = None
         try:
-            # A lista pode mudar de ordem enquanto chegam mensagens.
+            if not exato and status != "varios":
+                busca = self._busca()
+                if busca is None:
+                    raise ErroWhatsApp(MSG_BUSCA)
+                if busca.evaluate(_JS_VALOR):
+                    busca = None
+                    raise ErroWhatsApp("Limpe a pesquisa atual no WhatsApp e peça novamente.")
+                linhas = self._pesquisar(busca, contato)
+                titulos = [l["nome"] for l in linhas]
+                status, indices = escolher_contato(contato, titulos)
+            if status != "ok":
+                return status, [titulos[i] for i in indices]
+            escolhido = titulos[indices[0]]
+            alvo = self._page.locator(SELETORES["linhas"]).nth(linhas[indices[0]]["indice"])
             linha = alvo.element_handle(timeout=3000)
-            if not linha or linha.eval_on_selector("span[title]", "el => el.title") != escolhido:
+            if not linha or linha.evaluate(_JS_NOME) != escolhido:
                 raise ErroWhatsApp(MSG_MUDOU)
             linha.click(timeout=3000)
             self._page.wait_for_function(
-                "([s, n]) => document.querySelector(s)?.title?.trim() === n",
-                arg=[SELETORES["titulo"], escolhido],
-                timeout=8000,
+                "n => (" + _JS_TITULO + ")() === n", arg=escolhido, timeout=8000
             )
+        except ErroWhatsApp:
+            raise
         except Exception as erro:
-            raise ErroWhatsApp("Não consegui confirmar a conversa. Tente de novo.") from erro
+            if self._page.is_closed():
+                raise ErroWhatsApp(MSG_FECHOU) from erro
+            raise ErroWhatsApp(
+                "Não consegui conferir o contato no WhatsApp. Abra a conversa e verifique o nome."
+            ) from erro
         finally:
-            self._limpar_busca()
+            if busca is not None:
+                self._limpar_busca(busca, contato)
         if self.titulo_aberto() != escolhido:
             raise ErroWhatsApp(MSG_MUDOU)
         return "ok", [escolhido]
 
-    def _limpar_busca(self) -> None:
+    def _limpar_busca(self, busca: Any, contato: str) -> None:
         try:
-            busca = self._page.locator(SELETORES["busca"]).first
-            if busca.is_visible() and busca.inner_text().strip():
+            if busca.is_visible() and busca.evaluate(_JS_VALOR) == contato:
                 busca.fill("", timeout=2000)
-        except Exception:  # noqa: BLE001
-            logger.debug("erro ao limpar a busca", exc_info=True)
+        except Exception:
+            logger.debug("pesquisa indisponível depois da seleção")
 
     def enviar(
         self, texto: str, aprovado: str = "", autorizado: Callable[[], bool] | None = None
     ) -> bool:
-        """Escreve na conversa ABERTA e aperta Enter. True se a mensagem apareceu enviada."""
+        """Uma tentativa no botão Enviar ou por Enter, sem alternar após um clique."""
         self._exigir_login()
         destino = self.titulo_aberto()
         if not destino or (aprovado and aprovado != destino):
@@ -422,17 +527,23 @@ class SessaoWhatsAppWeb:
         caixa = self._page.locator(SELETORES["caixa"]).first.element_handle(timeout=4000)
         if not caixa or self.titulo_aberto() != destino:
             raise ErroWhatsApp(MSG_MUDOU)
-        if caixa.inner_text().strip():
+        if caixa.evaluate(_JS_VALOR):
             raise ErroWhatsApp("Já existe um rascunho nessa conversa. Não alterei nem enviei.")
         caixa.fill(texto, timeout=3000)
-        if self.titulo_aberto() != destino or caixa.inner_text().strip() != texto:
+        self._page.wait_for_timeout(300)
+        botao = self._page.locator(SELETORES["enviar"])
+        acao = botao.first.element_handle(timeout=1500) if botao.count() == 1 else None
+        if self.titulo_aberto() != destino or caixa.evaluate(_JS_VALOR) != texto:
             raise ErroWhatsApp("A conversa ou o texto mudou. Confira o rascunho. Não enviei.")
         if autorizado and not autorizado():
             raise ErroWhatsApp("Autorização expirada. Confira o rascunho. Não enviei.")
         # Uma única tentativa. Nunca repetir Enter se o WhatsApp demorar a responder.
         try:
-            caixa.press("Enter", timeout=3000)
-            for _ in range(10):
+            if acao:
+                acao.click(timeout=3000)
+            else:
+                caixa.press("Enter", timeout=3000)
+            for _ in range(18):
                 self._page.wait_for_timeout(400)
                 if self.titulo_aberto() != destino:
                     return False
@@ -464,6 +575,7 @@ class WhatsAppTools:
 
     TOOL_NAMES: tuple[str, ...] = (
         "whatsapp_open",
+        "whatsapp_contacts",
         "whatsapp_unread",
         "whatsapp_read",
         "whatsapp_send",
@@ -496,7 +608,20 @@ class WhatsAppTools:
         def executar(sessao: Sessao) -> Any:
             if not self._permitido():
                 raise ErroWhatsApp("WhatsApp desligado nas permissões do Jarvis.")
-            return funcao(sessao)
+            try:
+                return funcao(sessao)
+            except ErroWhatsApp:
+                raise
+            except Exception as erro:
+                if not isinstance(sessao, SessaoWhatsAppWeb):
+                    raise
+                if sessao._page.is_closed():
+                    raise ErroWhatsApp(MSG_FECHOU) from erro
+                logger.warning("WhatsApp: falha de interface (%s)", type(erro).__name__)
+                raise ErroWhatsApp(
+                    "Não consegui verificar a tela do WhatsApp. Confira a conversa e o "
+                    "rascunho antes de continuar."
+                ) from erro
 
         try:
             return self._executor.executar(executar, timeout_s)
@@ -537,10 +662,29 @@ class WhatsAppTools:
                 if status != "ok":
                     return _msg_contato(status, nome, nomes)
                 return f"Conversa com {nomes[0]} aberta, senhor."
-            logado = self._rodar(lambda s: s.abrir())
+
+            def verificar(s: Sessao) -> str:
+                if not s.abrir():
+                    return MSG_QR
+                if isinstance(s, SessaoWhatsAppWeb):
+                    return s.diagnostico()
+                return "WhatsApp conectado e pronto, senhor."
+
+            return self._rodar(verificar)
         except ErroWhatsApp as erro:
             return str(erro)
-        return "WhatsApp conectado e pronto, senhor." if logado else MSG_QR
+
+    @web_read.limite_resposta(3000)
+    def whatsapp_contacts(self) -> str:
+        """Lista nomes das conversas visíveis sem abrir chats ou ler mensagens em voz alta."""
+        try:
+            linhas = self._rodar(lambda s: s.nao_lidas())
+        except ErroWhatsApp as erro:
+            return str(erro)
+        nomes = [limpar_mensagem(l["nome"], 80) for l in linhas[:30]]
+        if not nomes:
+            return MSG_LISTA
+        return AVISO_MENSAGENS + "\nConversas visíveis no WhatsApp:\n- " + "\n- ".join(nomes)
 
     @web_read.limite_resposta(5000)
     def whatsapp_unread(self) -> str:
@@ -575,7 +719,14 @@ class WhatsAppTools:
 
         def tarefa(s: Sessao) -> tuple[str, list[str], list[dict[str, Any]]]:
             status, nomes = s.abrir_conversa(nome)
-            return status, nomes, (s.mensagens(qtd) if status == "ok" else [])
+            if status != "ok":
+                return status, nomes, []
+            if s.titulo_aberto() != nomes[0]:
+                raise ErroWhatsApp(MSG_MUDOU)
+            mensagens = s.mensagens(qtd)
+            if s.titulo_aberto() != nomes[0]:
+                raise ErroWhatsApp(MSG_MUDOU)
+            return status, nomes, mensagens
 
         try:
             status, nomes, mensagens = self._rodar(tarefa)

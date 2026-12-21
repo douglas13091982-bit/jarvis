@@ -104,6 +104,7 @@ EXIGENCIAS: Mapping[str, tuple[str, Any] | None] = types.MappingProxyType(
         "browser_scroll": (CHAVE_NAVEGADOR, True),
         "browser_close": (CHAVE_NAVEGADOR, True),
         # WhatsApp Web (ler e ver o que chegou; enviar sempre abre Sim/Nao)
+        "whatsapp_contacts": (CHAVE_WHATSAPP, True),
         "whatsapp_open": (CHAVE_WHATSAPP, True),
         "whatsapp_unread": (CHAVE_WHATSAPP, True),
         "whatsapp_read": (CHAVE_WHATSAPP, True),
@@ -152,6 +153,7 @@ NOMES_AMIGAVEIS: Mapping[str, str] = types.MappingProxyType(
         "browser_press": "controlar o navegador",
         "browser_scroll": "controlar o navegador",
         "browser_close": "controlar o navegador",
+        "whatsapp_contacts": "listar conversas visíveis no WhatsApp",
         "whatsapp_open": "usar o WhatsApp",
         "whatsapp_unread": "usar o WhatsApp",
         "whatsapp_read": "usar o WhatsApp",

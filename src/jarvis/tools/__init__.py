@@ -52,6 +52,7 @@ SLOW_TOOLS = frozenset(
         "browser_press",
         "browser_scroll",
         "whatsapp_open",
+        "whatsapp_contacts",
         "whatsapp_unread",
         "whatsapp_read",
         "whatsapp_send",
