@@ -106,11 +106,49 @@ TIPOS = {
 }
 
 
+def elegivel(janela: windows.Window) -> bool:
+    """Filtro local, inclusive para programas sem apelido cadastrado."""
+    from jarvis.tools.app_tools import BROWSERS, is_blocked_name
+    from jarvis.tools.net_guard import menciona_whatsapp
+    from jarvis.tools.security import PROTECTED_PROCESSES
+
+    processo = janela.process.casefold()
+    if (
+        not processo.endswith(".exe")
+        or processo in PROTECTED_PROCESSES
+        or processo in BROWSERS
+        or is_blocked_name(processo)
+        or not janela.title.strip()
+        or _sensivel(janela.title)
+        or menciona_whatsapp(processo + " " + janela.title)
+    ):
+        return False
+    return not re.search(
+        r"jarvis|terminal|password|passkey|bitwarden|keepass|protonpass|lastpass|dashlane|"
+        r"chrome|firefox|webkit|opera\.exe|brave|vivaldi|msedge|iexplore|browser|"
+        r"powershell|cmd\.exe|conhost|mstsc|anydesk|teamviewer|rustdesk|"
+        r"credential|logon|security|authenticator|consent\.exe|banking|wallet",
+        processo,
+    )
+
+
 class DesktopWindows:
+    def janelas(self) -> list[Alvo]:
+        if not windows.IS_WINDOWS:
+            return []
+        return [
+            Alvo(w, pid) for w in windows.list_windows() if elegivel(w) and (pid := _pid(w.hwnd))
+        ]
+
     def selecionar(self, processos: tuple[str, ...]) -> Alvo:
         if not windows.IS_WINDOWS:
             raise Recusado("O controle de janelas requer o Windows.")
-        candidatas = [w for w in windows.list_windows() if w.process.lower() in processos]
+        candidatas = [
+            w
+            for w in windows.list_windows()
+            if elegivel(w)
+            and (w.process.lower() in processos if processos else w.hwnd == _frente())
+        ]
         if not candidatas:
             raise Recusado("Não encontrei esse programa aberto. Abra antes com open_app.")
         if len(candidatas) > 1:
@@ -262,7 +300,23 @@ class DesktopWindows:
             raise Recusado("Não confirmei o texto. Confira o editor e não repita automaticamente.")
         return "Texto conferido no campo. Nada foi salvo ou enviado."
 
-    def imagem(self, alvo: Alvo) -> bytes:
+    def verificar_privacidade(self, alvo: Alvo) -> None:
+        """Confere o foco e campos de senha sem percorrer a árvore controle a controle."""
+        self.conferir(alvo)
+        uia = _uia()
+        from System import Boolean
+
+        senha = uia.PropertyCondition(uia.AutomationElement.IsPasswordProperty, Boolean(True))
+        if _raiz(alvo).FindFirst(uia.TreeScope.Descendants, senha) is not None:
+            raise Recusado("Campo de senha detectado. Visão encerrada.")
+
+    def quadro(self, alvo: Alvo) -> bytes:
+        self.verificar_privacidade(alvo)
+        jpeg = self.imagem(alvo, ao_vivo=True)
+        self.verificar_privacidade(alvo)
+        return jpeg
+
+    def imagem(self, alvo: Alvo, ao_vivo: bool = False) -> bytes:
         """Cópia da janela específica em memória. Sem captura do monitor como alternativa."""
         from ctypes import wintypes
 
@@ -297,7 +351,17 @@ class DesktopWindows:
             self.conferir(alvo)
             fluxo = MemoryStream()
             try:
-                bmp.Save(fluxo, ImageFormat.Png)
+                if ao_vivo:
+                    escala = min(1.0, 1280 / max(largura, altura))
+                    w = max(1, round(largura * escala))
+                    h = max(1, round(altura * escala))
+                    mini = Bitmap(bmp, w, h)
+                    try:
+                        mini.Save(fluxo, ImageFormat.Jpeg)
+                    finally:
+                        mini.Dispose()
+                else:
+                    bmp.Save(fluxo, ImageFormat.Png)
                 if fluxo.Length > 7_000_000:
                     raise Recusado("Imagem grande demais. Diminua o tamanho da janela.")
                 return bytes(fluxo.ToArray())

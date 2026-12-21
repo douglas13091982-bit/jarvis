@@ -207,8 +207,8 @@ DESCRICOES_CHAVES: Mapping[str, tuple[str, str]] = types.MappingProxyType(
         CHAVE_APPS: ("Abrir e fechar programas", "Abre, fecha e lista os programas pelo nome."),
         CHAVE_DESKTOP: (
             "Controlar janelas do Windows",
-            "Leitura de controles por 2 minutos na janela autorizada. Cliques, digitação e "
-            "imagens exigem confirmação. Esc interrompe o controle.",
+            "Autorize uma janela por 2 minutos ou a visão ao vivo por até 10 minutos. "
+            "Imagens vão ao Gemini. Cliques e digitação pedem confirmação. Esc interrompe.",
         ),
         CHAVE_INTERNET: (
             "Pesquisar e ler a internet",
