@@ -1,4 +1,4 @@
-name: Jarvis Live Electron - Etapas 4 e 5
+name: Jarvis Live Electron - Windows
 on:
   workflow_dispatch:
   push:

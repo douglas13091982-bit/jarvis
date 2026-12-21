@@ -101,6 +101,9 @@ export class LiveController {
     this.update({ notice })
     this.toast = setTimeout(() => this.update({ notice: '' }), 6000)
   }
+  clearError() {
+    if (!this.run && this.view.status === 'error') this.update({ ...initial })
+  }
   toggle() {
     if (this.run || this.announcer.speaking) this.stop()
     else void this.start()

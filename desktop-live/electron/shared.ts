@@ -1,12 +1,27 @@
 import type { Snapshot, Diagram, Turn } from './features'
 export const MODEL = 'gemini-4-live'
-export type Command = 'toggle' | 'stop' | 'vision' | 'blind' | 'refresh' | 'sources'
+export type Command =
+  'toggle' | 'stop' | 'vision' | 'blind' | 'refresh' | 'sources' | 'settings' | 'review' | 'cleared'
 export type TokenResult = { ok: true; token: string } | { ok: false; message: string }
 export type LiveStatus = 'idle' | 'connecting' | 'listening' | 'speaking' | 'error'
 export type Rect = { x: number; y: number; width: number; height: number }
 import type { ActionUpdate, ToolResult } from './controls'
 import type { Preferences, Notice, Profile } from './desk'
+export type KeyStatus = { source: string; configured: boolean; saved: boolean }
+export type Caption = {
+  user: string
+  assistant: string
+  message: string
+  notice: string
+  error: boolean
+}
 export interface JarvisAPI {
+  beginKey(value: string): Promise<TokenResult & { id?: string }>
+  finishKey(id: string, ok: boolean): Promise<boolean>
+  removeKey(): Promise<boolean>
+  aiStudio(): Promise<void>
+  caption(value: Caption): void
+  onCaption(fn: (v: Caption) => void): () => void
   profile(): Promise<Profile>
   prefs(): Promise<Preferences>
   appearance(fn: (p: Preferences) => void): () => void
@@ -68,6 +83,20 @@ export function explainError(code: unknown, details = ''): string {
   const text = String(details).toLowerCase()
   if (/prepayment|credits.*depleted|billing|payment/.test(text))
     return 'O projeto Gemini está sem créditos ou com problema de cobrança. Confira o Google AI Studio.'
+  if (/unrestricted|dormant|key.*blocked for inactivity/.test(text))
+    return 'O Google bloqueou o uso desta chave antiga. Verifique a chave ou crie uma nova no Google AI Studio.'
+  if (/api.key.leaked|reported as leaked|key.*compromised/.test(text))
+    return 'O Google bloqueou essa chave por exposição. Crie outra no Google AI Studio.'
+  if (
+    /api.key.service.blocked|api.key.http.referrer.blocked|api.key.ip.address.blocked|requests from referer|service.disabled/.test(
+      text,
+    )
+  )
+    return 'A chave ou o projeto não permite o acesso ao Gemini Live. Confira as restrições da chave no Google AI Studio.'
+  if (/voice.*(invalid|unsupported|not found|not supported)/.test(text))
+    return 'Voz indisponível. Escolha outra em Ajustes e teste novamente.'
+  if (/(model.*not found|model.*not supported|model.*not available)/.test(text))
+    return 'O modelo Gemini 4 Live está indisponível para este projeto.'
   if (
     code === 401 ||
     code === 403 ||
@@ -81,7 +110,7 @@ export function explainError(code: unknown, details = ''): string {
   if (/microphone|notallowederror|notfounderror|notreadableerror/.test(text))
     return 'Não consegui acessar o microfone. Confira o dispositivo e a permissão do Windows.'
   if (/timeout|aborterror/.test(text)) return 'A conexão demorou demais. Tente novamente.'
-  if (code === 400)
+  if (code === 400 || code === 1008 || /invalid.argument|invalid.json/.test(text))
     return 'O Gemini recusou a configuração. Confira o modelo e a chave no AI Studio.'
   return 'Não consegui conectar ao Gemini Live. Confira a internet e tente novamente.'
 }

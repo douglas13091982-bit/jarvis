@@ -1,3 +1,4 @@
+import { GeminiKeys, requestTicket } from './gemini'
 import { installFeatures } from './windows'
 let features: ReturnType<typeof installFeatures>
 import {
@@ -9,15 +10,15 @@ import {
   Menu,
   screen,
   session,
-  shell,
+  safeStorage,
   type IpcMainEvent,
   type IpcMainInvokeEvent,
 } from 'electron'
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
+import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { pathToFileURL } from 'node:url'
-import { explainError, placeWindow, readEnvKey, type Command, type TokenResult } from './shared'
+import { placeWindow, type Command, type TokenResult } from './shared'
 const smoke =
   (!app.isPackaged || process.env.GITHUB_ACTIONS === 'true') &&
   process.argv.includes('--smoke-test')
@@ -27,11 +28,11 @@ let win: BrowserWindow | null = null,
   ready = false,
   active = false,
   quitting = false,
-  minting = false,
-  setupOpen = false
+  minting = false
 let tokenAbort: AbortController | null = null,
   smokeTimer: ReturnType<typeof setTimeout> | undefined
-const size = { width: 340, height: 320 }
+const size = { width: 200, height: 200 }
+let keys: GeminiKeys
 const index = path.join(__dirname, '../dist/index.html'),
   url = pathToFileURL(index).href
 const dataDir = () => app.getPath('userData')
@@ -45,20 +46,7 @@ function trusted(e: IpcMainEvent | IpcMainInvokeEvent) {
   )
 }
 function key() {
-  const env = process.env.GEMINI_API_KEY?.trim()
-  if (env) return env
-  for (const file of [
-    path.join(dataDir(), '.env'),
-    ...(!app.isPackaged ? [path.join(app.getAppPath(), '.env')] : []),
-  ]) {
-    try {
-      const val = readEnvKey(readFileSync(file, 'utf8'))
-      if (val) return val
-    } catch {
-      /* arquivo opcional */
-    }
-  }
-  return ''
+  return keys.current()
 }
 function send(command: Command) {
   if (ready && win && !win.isDestroyed()) win.webContents.send('live:command', command)
@@ -74,59 +62,19 @@ function hideShow() {
     win.hide()
   } else win.showInactive()
 }
-async function setup() {
-  if (setupOpen) return
-  features.end()
-  setupOpen = true
-  try {
-    mkdirSync(dataDir(), { recursive: true })
-    const example = path.join(dataDir(), '.env.example')
-    if (!existsSync(example))
-      writeFileSync(example, 'GEMINI_API_KEY=\n', { flag: 'wx', mode: 0o600 })
-    const dest = path.join(dataDir(), '.env')
-    const response = await dialog.showMessageBox(win!, {
-      type: 'info',
-      title: 'Configurar Gemini',
-      message: 'Configure a chave Gemini sem expô-la à janela.',
-      detail:
-        'Abra a pasta, copie .env.example para .env (sem .txt) e coloque sua chave depois de GEMINI_API_KEY=. Ou configure a variável GEMINI_API_KEY no Windows.\n\nArquivo: ' +
-        dest +
-        '\n\nCrie sua chave em aistudio.google.com/apikey. Depois clique na esfera para conversar.',
-      buttons: ['Abrir pasta', 'Fechar'],
-      defaultId: 0,
-      cancelId: 1,
-    })
-    if (response.response === 0) await shell.openPath(dataDir())
-  } finally {
-    setupOpen = false
-  }
+function setup() {
+  features.showPanel('settings')
 }
-async function mint(): Promise<TokenResult> {
+async function mint(secret = key()): Promise<TokenResult> {
   if (smoke || quitting) return { ok: false, message: 'Conexão indisponível no teste.' }
-  if (minting) return { ok: false, message: 'A conexão já está sendo preparada.' }
-  const secret = key()
-  if (!secret)
-    return {
-      ok: false,
-      message: 'Chave Gemini ausente. Clique com o botão direito e escolha Configurar Gemini.',
-    }
+  if (minting)
+    return { ok: false, message: 'Já existe uma conexão em andamento. Aguarde alguns segundos.' }
   minting = true
   const ac = new AbortController()
   tokenAbort = ac
   const t = setTimeout(() => ac.abort(), 15000)
   try {
-    const r = await fetch('https://generativelanguage.googleapis.com/v1beta/auth_tokens', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', 'x-goog-api-key': secret },
-      body: JSON.stringify({ uses: 1 }),
-      signal: ac.signal,
-    })
-    const body = (await r.json()) as { name?: unknown; error?: { message?: string } }
-    if (!r.ok || typeof body.name !== 'string' || !body.name)
-      return { ok: false, message: explainError(r.status, body.error?.message) }
-    return { ok: true, token: body.name }
-  } catch (e) {
-    return { ok: false, message: explainError(undefined, e instanceof Error ? e.name : '') }
+    return await requestTicket(secret, ac.signal)
   } finally {
     clearTimeout(t)
     minting = false
@@ -191,7 +139,12 @@ function openOrb() {
         click: () => features.toggleVision(),
       },
       { label: 'Abrir painel', click: () => features.showPanel() },
-      { label: 'Configurar Gemini', click: () => void setup() },
+      { label: 'Configurar Gemini', accelerator: 'Control+Alt+K', click: setup },
+      {
+        label: 'Revisar ação pendente',
+        click: () => features.showPanel('review'),
+        enabled: features.pending,
+      },
       { label: 'Ocultar esfera', click: hideShow },
       { type: 'separator' },
       { label: 'Sair', click: () => app.quit() },
@@ -211,7 +164,13 @@ function openOrb() {
   win.webContents.on('did-fail-load', () => {
     if (smoke) app.exit(1)
   })
-  features = installFeatures(win, url, send, smoke, key)
+  keys = new GeminiKeys(
+    dataDir(),
+    safeStorage,
+    () => (smoke ? '' : process.env.GEMINI_API_KEY || ''),
+    app.isPackaged || smoke ? undefined : app.getAppPath(),
+  )
+  features = installFeatures(win, url, send, smoke, keys, mint)
   void win.loadFile(index)
 }
 if (!app.requestSingleInstanceLock()) app.quit()
@@ -294,6 +253,7 @@ else {
       }
       const failures = [
         ['Control+Alt+J', toggle],
+        ['Control+Alt+K', setup],
         ['Control+Alt+H', hideShow],
         ['Control+Alt+P', () => features.end()],
         ['Control+Alt+V', () => features.toggleVision()],

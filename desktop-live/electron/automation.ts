@@ -143,7 +143,7 @@ export function installAutomation(o: {
   })
   ipcMain.handle('pc:answer', (e, id, answer) => {
     if (
-      !o.fromOrb(e) ||
+      (!o.fromOrb(e) && !o.fromPanel(e)) ||
       !o.voice() ||
       !o.orb.isVisible() ||
       typeof id !== 'string' ||

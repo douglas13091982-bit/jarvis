@@ -1,6 +1,16 @@
 import { contextBridge, ipcRenderer } from 'electron'
 import type { Command, JarvisAPI } from './shared'
 const api: JarvisAPI = {
+  beginKey: (value) => ipcRenderer.invoke('key:begin', value),
+  finishKey: (id, ok) => ipcRenderer.invoke('key:finish', id, ok),
+  removeKey: () => ipcRenderer.invoke('key:remove'),
+  aiStudio: () => ipcRenderer.invoke('key:studio'),
+  caption: (value) => ipcRenderer.send('orb:caption', value),
+  onCaption(fn) {
+    const cb = (_: Electron.IpcRendererEvent, v: import('./shared').Caption) => fn(v)
+    ipcRenderer.on('orb:caption', cb)
+    return () => ipcRenderer.removeListener('orb:caption', cb)
+  },
   profile: () => ipcRenderer.invoke('desk:profile'),
   prefs: () => ipcRenderer.invoke('desk:prefs'),
   manage: (action, args) => ipcRenderer.invoke('desk:manage', action, args),
@@ -42,7 +52,7 @@ const api: JarvisAPI = {
   configured: () => ipcRenderer.invoke('live:configured'),
   token: () => ipcRenderer.invoke('live:token'),
   setup: () => ipcRenderer.invoke('live:setup'),
-  ready: () => ipcRenderer.send('live:ready'),
+  ready: () => ipcRenderer.send(location.hash === '#panel' ? 'panel:ready' : 'live:ready'),
   active: (value) => ipcRenderer.send('live:active', value),
   subscribe(handler) {
     const cb = (_: Electron.IpcRendererEvent, command: Command) => handler(command)

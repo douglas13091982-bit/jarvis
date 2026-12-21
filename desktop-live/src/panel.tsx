@@ -11,6 +11,7 @@ const date = (at: number) =>
     minute: '2-digit',
   })
 export function Panel() {
+  const [caption, setCaption] = useState<import('../electron/shared').Caption>()
   const [book, setBook] = useState<Snapshot>()
   const [tab, setTab] = useState<
     'Memória' | 'Histórico' | 'Fontes' | 'Ações' | (typeof tabs)[number]
@@ -26,10 +27,17 @@ export function Panel() {
         .catch(() => warn('Falha ao ler o painel.'))
     const off = api.subscribe((cmd) => {
       if (cmd === 'refresh') load()
+      if (cmd === 'settings') select('Ajustes')
+      if (cmd === 'review') select('Ações')
       if (cmd === 'sources') select('Fontes')
     })
+    const unsub = api.onCaption(setCaption)
     load()
-    return off
+    api.ready()
+    return () => {
+      unsub()
+      off()
+    }
   }, [])
   function select(name: typeof tab) {
     setTab(name)
@@ -40,6 +48,8 @@ export function Panel() {
   function match(s: string) {
     return s.toLocaleLowerCase('pt-BR').includes(query.toLocaleLowerCase('pt-BR').trim())
   }
+  const live = caption ?? book?.caption
+  const approval = book?.control.pending
   const memories = book?.memories.filter((m) => match(m.text)) ?? []
   const turns =
     book?.history.filter(
@@ -78,6 +88,9 @@ export function Panel() {
           Jarvis Live
         </strong>
         <div className="state">
+          <button className="config-link" onClick={() => select('Ajustes')}>
+            {book?.keyStatus.configured ? 'Gemini Live' : 'Configurar Gemini'}
+          </button>
           <i className={book?.active ? 'ok' : ''} />
           {book?.active ? 'Voz ligada' : 'Em espera'}
           <span>·</span>
@@ -91,8 +104,48 @@ export function Panel() {
           </button>
         ))}
       </nav>
+      {approval && (
+        <div className="pending review" role="alert">
+          <span>{approval.label}</span>
+          <button onClick={() => void api.answer(approval.id, 'não')}>Cancelar</button>
+          <button className="accept" onClick={() => void api.answer(approval.id, 'confirmo')}>
+            Confirmar
+          </button>
+        </div>
+      )}
+      {live?.error && (
+        <p className="alert live-error" role="alert">
+          {live.message}
+        </p>
+      )}
+      {tab === 'Histórico' &&
+        live &&
+        !live.error &&
+        (live.user || live.assistant || live.message || live.notice) && (
+          <div className="live-text" aria-live="polite">
+            {live.user && (
+              <p>
+                <b>Você</b> {live.user}
+              </p>
+            )}
+            {live.assistant && (
+              <p>
+                <b>Jarvis</b> {live.assistant}
+              </p>
+            )}
+            {live.message || live.notice}
+          </div>
+        )}
       {tabs.some((t) => t === tab) ? (
-        book && <DeskPanel key={tab} desk={book.desk} tab={tab as (typeof tabs)[number]} />
+        book && (
+          <DeskPanel
+            key={tab}
+            desk={book.desk}
+            keyStatus={book.keyStatus}
+            busy={book.active || book.vision}
+            tab={tab as (typeof tabs)[number]}
+          />
+        )
       ) : tab === 'Ações' ? (
         <Actions book={book} />
       ) : (
@@ -345,12 +398,6 @@ function Actions({ book }: { book?: Snapshot }) {
         {control?.selected && <p>Janela escolhida · {control.selected}</p>}
         {message && <p role="status">{message}</p>}
       </div>
-      {control?.pending && (
-        <div className="pending">
-          <span>{control.pending.label}</span>
-          <button onClick={() => void api.cancel()}>Cancelar</button>
-        </div>
-      )}
       <section className="list action-log">
         {control?.events.length ? (
           control.events.map((e, i) => (

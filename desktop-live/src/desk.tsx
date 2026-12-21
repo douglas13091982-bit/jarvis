@@ -1,8 +1,19 @@
+import { GeminiSettings } from './gemini'
 import { useState } from 'react'
 import { themes, voices, sizes, type Desk, type tabs } from '../electron/desk'
 const days = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb']
 const colors = ['#66cfff', '#bd98ff', '#6ef4b9', '#ffb845']
-export function DeskPanel({ desk, tab }: { desk: Desk; tab: (typeof tabs)[number] }) {
+export function DeskPanel({
+  desk,
+  tab,
+  keyStatus,
+  busy,
+}: {
+  desk: Desk
+  keyStatus: import('../electron/shared').KeyStatus
+  busy: boolean
+  tab: (typeof tabs)[number]
+}) {
   const [error, setError] = useState('')
   const [chosen, choose] = useState('')
   const [pending, setPending] = useState('')
@@ -32,6 +43,7 @@ export function DeskPanel({ desk, tab }: { desk: Desk; tab: (typeof tabs)[number
       )}
       {tab === 'Ajustes' ? (
         <section className="list extras">
+          <GeminiSettings status={keyStatus} busy={busy} voice={prefs.voice} />
           <article className="customize">
             <div className="demo" data-theme={prefs.theme} data-size={prefs.size}>
               <div className="orb" style={{ '--level': 0 } as React.CSSProperties}>

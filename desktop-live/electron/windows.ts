@@ -17,14 +17,16 @@ import { Organizer } from './organizer'
 import { Refusal } from './policy'
 import type { Notice, Preferences, Routine } from './desk'
 import { Notebook } from './journal'
-import type { Command } from './shared'
+import type { Command, Caption, TokenResult } from './shared'
+import { GeminiKeys, cleanKey } from './gemini'
 type Event = IpcMainEvent | IpcMainInvokeEvent
 export function installFeatures(
   orb: BrowserWindow,
   url: string,
   send: (command: Command) => void,
   smoke: boolean,
-  key: () => string,
+  keys: GeminiKeys,
+  mint: (secret: string) => Promise<TokenResult>,
 ) {
   const book = new Notebook(app.getPath('userData'), safeStorage)
   const desk = new Organizer(app.getPath('userData'))
@@ -53,12 +55,89 @@ export function installFeatures(
   function refresh() {
     panel?.webContents.send('live:command', 'refresh')
   }
+  let destination: Command | undefined
+  let listening = false
+  let caption: Caption = { user: '', assistant: '', message: '', notice: '', error: false }
+  ipcMain.on('orb:caption', (e, c) => {
+    if (!fromOrb(e) || !c || typeof c !== 'object') return
+    const trim = (v: unknown) => (typeof v === 'string' ? v.slice(-1200) : '')
+    caption = {
+      user: trim(c.user),
+      assistant: trim(c.assistant),
+      message: trim(c.message),
+      notice: trim(c.notice),
+      error: c.error === true,
+    }
+    panel?.webContents.send('orb:caption', caption)
+  })
+  function deliver() {
+    if (!listening || !panel || !destination) return
+    panel.webContents.send('live:command', destination)
+    destination = undefined
+  }
+  ipcMain.on('panel:ready', (e) => {
+    if (fromPanel(e)) {
+      listening = true
+      deliver()
+    }
+  })
+  ipcMain.handle('key:studio', async (e) => {
+    if (fromPanel(e) && !smoke) await shell.openExternal('https://aistudio.google.com/apikey')
+  })
+  ipcMain.handle('key:begin', async (e, raw) => {
+    if (!fromPanel(e) || typeof raw !== 'string' || active || vision)
+      return {
+        ok: false,
+        message: 'Encerre a conversa com Ctrl + Alt + P antes de testar a chave.',
+      }
+    const candidate = raw.trim() ? cleanKey(raw) : keys.current()
+    if (!candidate)
+      return {
+        ok: false,
+        message: 'Cole a chave completa do Google AI Studio, sem espaços no meio.',
+      }
+    const ticket = await mint(candidate)
+    if (!ticket.ok) return ticket
+    if (!fromPanel(e) || active || vision)
+      return { ok: false, message: 'Teste interrompido. Tente novamente.' }
+    return { ...ticket, id: raw.trim() ? keys.stage(candidate) : undefined }
+  })
+  function clearError() {
+    caption = { user: '', assistant: '', message: '', notice: '', error: false }
+    panel?.webContents.send('orb:caption', caption)
+    send('cleared')
+    refresh()
+  }
+  ipcMain.handle('key:finish', (e, id, ok) => {
+    if (!fromPanel(e)) return false
+    try {
+      if (id === '' && ok === true && !active && !vision) {
+        clearError()
+        return true
+      }
+      const saved = keys.finish(id, ok === true && !active && !vision)
+      if (saved) clearError()
+      return saved
+    } catch {
+      return false
+    }
+  })
+  ipcMain.handle('key:remove', (e) => {
+    if (!fromPanel(e) || active || vision) return false
+    try {
+      keys.remove()
+      clearError()
+      return true
+    } catch {
+      return false
+    }
+  })
   const automation = installAutomation({
     orb,
     notify: announce,
     desk,
     smoke,
-    key,
+    key: () => keys.current(),
     fromOrb,
     fromPanel,
     refresh,
@@ -187,7 +266,12 @@ export function installFeatures(
       else w.show()
     })
     w.on('closed', () => {
-      if (panel === w) panel = null
+      if (panel === w) {
+        panel = null
+        listening = false
+        destination = undefined
+        keys.discard()
+      }
       if (card === w) card = null
     })
     void w.loadURL(url + '#' + kind).catch(() => {
@@ -195,18 +279,15 @@ export function installFeatures(
     })
     return w
   }
-  function showPanel(sources = false) {
+  function showPanel(target?: 'sources' | 'settings' | 'review') {
+    destination = target ?? (!smoke && !keys.status().configured ? 'settings' : undefined)
     if (!panel) panel = aux('panel')
     else {
       if (panel.isMinimized()) panel.restore()
       panel.show()
       panel.focus()
     }
-    if (sources) {
-      const go = () => panel?.webContents.send('live:command', 'sources')
-      if (panel.webContents.isLoading()) panel.webContents.once('did-finish-load', go)
-      else go()
-    }
+    deliver()
   }
   function showDiagram(input: unknown) {
     const d = diagramOf(input)
@@ -218,12 +299,14 @@ export function installFeatures(
     return true
   }
   ipcMain.on('book:panel', (e, openSources) => {
-    if (fromOrb(e)) showPanel(openSources === true)
+    if (fromOrb(e)) showPanel(openSources === true ? 'sources' : undefined)
   })
   ipcMain.handle('book:read', (e) =>
     fromPanel(e)
       ? {
           ...book.data,
+          caption,
+          keyStatus: keys.status(),
           desk: desk.snapshot(automation.building),
           active,
           vision,
@@ -340,6 +423,9 @@ export function installFeatures(
       clearInterval(clock)
       return automation.close()
     },
+    get pending() {
+      return !!automation.snapshot().pending
+    },
     showPanel,
     toggleVision,
     end,
@@ -357,6 +443,19 @@ export function installFeatures(
     },
     async smokeCheck() {
       if (!smoke) return
+      const clean = await orb.webContents.executeJavaScript(
+        "!!document.querySelector('.orb') && !document.querySelector('.caption,.strip,.panel-open,.approve') && !document.body.innerText.trim()",
+      )
+      if (!clean) throw Error('A esfera exibe texto')
+      const fake = 'test_only_1234567890_DO_NOT_USE'
+      if (
+        !keys.finish(keys.stage(fake), true) ||
+        keys.current() !== fake ||
+        JSON.stringify(keys.status()).includes(fake)
+      )
+        throw Error('Proteção da chave')
+      keys.remove()
+      console.log('Esfera sem texto e chave fictícia protegida pelo Windows OK')
       const result = book.record(
         { user: 'Lembra que eu gosto de trilhas.', assistant: 'Certo.', sources: [] },
         true,
@@ -403,6 +502,13 @@ export function installFeatures(
             await testTab('Skills', 'Responder comentário')
             await testTab('Notas', '09:30: gravar vídeo')
             await testTab('Ajustes', 'Charon')
+            if (
+              !(await wc.executeJavaScript(
+                "!!document.querySelector('input[type=password]') && document.body.innerText.includes('Testar e salvar')",
+              ))
+            )
+              throw Error('Painel da chave')
+            console.log('Campo de chave protegido OK')
             console.log('Painel OK - skills, agenda e ajustes')
             if (!app.isPackaged) {
               const when = new Date(Date.now() + 60000)

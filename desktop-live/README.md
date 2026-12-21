@@ -1,30 +1,35 @@
-# Jarvis Live 0.18.0 para Windows x64
+# Jarvis Live 0.19.0 para Windows x64
 
-Etapas 1 a 5 do [roteiro de Matheus Battisti](https://gist.github.com/matheusbattisti/e33b36bebbf11750c8ec53f0d8f1b912). O aplicativo usa Electron, React, Tailwind, TypeScript e o SDK JS do Gemini Live. A versão 0.18.0 atualiza o Jarvis Live 0.16. O Jarvis Desktop com motor Python permanece em outra pasta do repositório.
+Etapas 1 a 5 do [roteiro de Matheus Battisti](https://gist.github.com/matheusbattisti/e33b36bebbf11750c8ec53f0d8f1b912). O aplicativo usa Electron, React, Tailwind, TypeScript e o SDK JS do Gemini Live. A versão 0.19.0 atualiza o Jarvis Live 0.18. O Jarvis Desktop com motor Python permanece em outra pasta do repositório.
 
 ## Instalação
 
-Extraia o ZIP do fluxo **Jarvis Live Electron - Etapas 4 e 5**. Abra `Jarvis-Live-Setup-0.18.0-x64.exe` e inicie Jarvis Live. O instalador não tem assinatura digital. O diretório de configurações permanece o mesmo da 0.15.
+Extraia o ZIP do fluxo **Jarvis Live Electron - Windows**. Abra `Jarvis-Live-Setup-0.19.0-x64.exe` e inicie Jarvis Live. O instalador não tem assinatura digital. O diretório de configurações permanece o mesmo da 0.15.
 
-Se faltar a chave, clique com o botão direito na esfera e escolha **Configurar Gemini**. Ao abrir a pasta, copie `.env.example` para `.env`, sem extensão .txt, e coloque a [chave do Google AI Studio](https://aistudio.google.com/apikey) depois de `GEMINI_API_KEY=`. A variável de ambiente do Windows com esse nome tem prioridade. Mantenha o arquivo privado. A interface de voz recebe um token temporário. O modelo é `gemini-4-live`. Use fones para reduzir o eco.
+### Configurar o Gemini Live
+
+1. Pressione **Ctrl + Alt + K** ou clique com o botão direito na esfera e escolha **Configurar Gemini**. A seção fica em **Painel → Ajustes**. Se houver uma sessão aberta, encerre com **Ctrl + Alt + P** antes de inserir a chave.
+2. Cole sua [chave do Google AI Studio](https://aistudio.google.com/apikey) no campo protegido. A linha completa `GEMINI_API_KEY=...` também funciona. Use **Testar e salvar**. Se já existir uma chave, deixe o campo vazio e use **Testar chave atual** para conferir a conexão sem trocá-la.
+3. O teste pede um token temporário ao Google e abre uma sessão com o modelo `gemini-4-live` e a voz selecionada. A sessão de teste não liga o microfone, não captura a tela e não envia suas notas, memórias ou conversas. Uma falha preserva a chave anterior. O painel informa problemas de chave, acesso ao modelo, rede, cota ou créditos quando o Google fornece o motivo.
+4. Após o teste bem-sucedido, a nova chave é protegida pelo Windows via Electron safeStorage no arquivo `gemini-v1.bin`. Não é preciso reiniciar. A chave salva pelo painel tem prioridade sobre a variável do Windows, que tem prioridade sobre o arquivo `.env`. A opção **Remover chave** apaga somente a cópia salva no painel. Se você já usava uma chave por variável ou arquivo, ela poderá voltar a ser usada. O app não altera essas fontes. Não envie sua chave a ninguém.
 
 ## Usar e testar
 
-- Clique na esfera ou pressione **Ctrl + Alt + J** para iniciar ou parar a conversa. Use a alça acima da esfera para movê-la.
+- Clique na esfera ou pressione **Ctrl + Alt + J** para iniciar ou parar a conversa. Arraste pela borda superior para movê-la. Só a esfera fica na área de trabalho. Se aparecer um erro, pressione **Ctrl + Alt + K** para ver os detalhes. Use fones para reduzir o eco.
 - **Ctrl + Alt + V** alterna a visão e inicia a voz se necessário. A visão começa desligada. O anel âmbar tracejado indica espera e o contínuo indica envio. O Gemini recebe imagens JPEG do monitor principal inteiro, no máximo uma por segundo. Antes de ativar, feche qualquer conteúdo sensível. O Jarvis não grava essas imagens em disco. Imagens já enviadas podem continuar no contexto da sessão. Desligar a visão mantém a voz.
 - Abra um texto de teste no monitor principal, selecione uma frase, ligue a visão e pergunte “O que está selecionado?”. Repita depois de três minutos. Desligue a visão e verifique que o indicador sumiu.
 - **Ctrl + Alt + P** encerra a sessão. **Ctrl + Alt + H** oculta ou mostra a esfera. Ocultar, bloquear a sessão do Windows ou suspender o computador encerra o compartilhamento e o microfone.
 - Diga “Jarvis, lembra que eu prefiro respostas curtas”. Espere o aviso de memória salva. Encerre a conversa e inicie outra. Pergunte “Como eu prefiro as respostas?”. O app reconhece pedidos diretos na transcrição, sem extrair lembranças do conteúdo da tela.
 - Pergunte “Pesquise a previsão do tempo de hoje em Joinville e diga de qual fonte você tirou”. A pesquisa é uma ferramenta do Gemini. Os links enviados pelo Google aparecem na aba **Fontes** depois da resposta. Nem toda resposta inclui links.
 - Peça “Explique com um desenho como funciona uma compra pela internet”. Um cartão com diagrama em SVG pode ser exibido junto da esfera por até 30 segundos. Clique nele para fechar.
-- Abra **Painel** na esfera ou **Abrir painel** no menu do botão direito. Pesquise as transcrições, remova uma lembrança ou limpe todo o histórico. Apagar uma memória afeta as próximas sessões. Se também quiser remover a transcrição local, limpe o histórico. O contexto já enviado ao Gemini não é apagado por esses controles.
+- Clique com o botão direito na esfera e escolha **Abrir painel**. A aba **Histórico** mostra as legendas e as conversas. Pesquise as transcrições, remova uma lembrança ou limpe todo o histórico. Apagar uma memória afeta as próximas sessões. Se também quiser remover a transcrição local, limpe o histórico. O contexto já enviado ao Gemini não é apagado por esses controles.
 
 ## Controle do computador
 
 1. Em **Painel → Ações**, clique em **Abrir o Chrome do Jarvis**. O Google Chrome instalado no Windows usa um perfil persistente separado em `chrome-perfil`. Faça login pessoalmente, com a voz e a visão desligadas. Feche páginas privadas e desative o controle antes de acessar senhas. O Jarvis fecha o Chrome desse perfil ao sair.
 2. Inicie a voz com **Ctrl + Alt + J** e use **Permitir controle** na aba Ações. A autorização vale para a sessão atual. Com ela ativa, o Jarvis pode abrir aplicativos e pastas e enviar textos e elementos visíveis de páginas do seu perfil dedicado ao Gemini mesmo com a visão desligada.
 3. Experimente “Abra a pasta Downloads”, “Crie um arquivo chamado Compras na Área de Trabalho com o texto café e pão” ou “Abra no seu Chrome o site https://example.org e leia o primeiro link”. O Chrome do Jarvis usa a aba mantida pelo aplicativo. Uma aba que você abriu à parte não vira automaticamente a aba controlada.
-4. O Jarvis pede confirmação antes de abrir um endereço, clicar, preencher, pressionar teclas, voltar, salvar textos ou realizar ações do operador. Verifique o destino e o conteúdo na tela. Responda “sim, confirmo” após a pergunta ou use o botão na esfera. Uma negativa ou resposta incerta cancela. A confirmação vence após 60 segundos. Se o operador estiver usando um programa, prefira a voz para manter o foco na janela. Uma transcrição incorreta pode alterar a decisão. Supervisione as tarefas.
+4. O Jarvis pede confirmação antes de abrir um endereço, clicar, preencher, pressionar teclas, voltar, salvar textos ou realizar ações do operador. Verifique o destino e o conteúdo na tela. Responda “sim, confirmo” após a pergunta ou clique com o botão direito na esfera, escolha **Revisar ação pendente** e use os botões do painel. Uma negativa ou resposta incerta cancela. A confirmação vence após 60 segundos. Se o operador estiver usando um programa, prefira a voz para manter o foco na janela. Uma transcrição incorreta pode alterar a decisão. Supervisione as tarefas.
 5. Para operar um programa, habilite a visão com **Ctrl + Alt + V**. O operador usa o modelo adicional Gemini Hydrogen, sujeito a disponibilidade e cobrança. Ele recebe capturas do monitor principal. Peça “Abra a Calculadora e faça 23 vezes 4”. Bloco de Notas, Calculadora e Paint têm abertura direta. Para outro aplicativo compatível, abra-o e use **Listar janelas** para escolher a janela antes do pedido. O programa deve permanecer em primeiro plano. Feche documentos particulares antes do teste.
 6. **Ctrl + Alt + P** cancela a tarefa, desativa o controle e encerra a sessão. **Desativar** no painel revoga o controle mantendo a voz. Ações já enviadas a outro aplicativo podem terminar. O histórico das últimas 200 ações fica em memória durante a execução.
 
