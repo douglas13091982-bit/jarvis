@@ -6,6 +6,7 @@ import {
   type Session,
   type LiveConnectConfig,
 } from '@google/genai'
+import { pcDeclarations } from './tools.ts'
 import { MODEL, explainError, type JarvisAPI } from '../electron/shared.ts'
 import { canRetry, contextFor } from '../electron/features.ts'
 export function configuration(memories: string[], handle?: string): LiveConnectConfig {
@@ -25,6 +26,7 @@ export function configuration(memories: string[], handle?: string): LiveConnectC
       { googleSearch: {} },
       {
         functionDeclarations: [
+          ...pcDeclarations,
           {
             name: 'estado_visao',
             description:

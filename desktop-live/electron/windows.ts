@@ -12,6 +12,7 @@ import {
 } from 'electron'
 import path from 'node:path'
 import { diagramOf, selectPrimary, type Diagram } from './features'
+import { installAutomation } from './automation'
 import { Notebook } from './journal'
 import type { Command } from './shared'
 type Event = IpcMainEvent | IpcMainInvokeEvent
@@ -20,6 +21,7 @@ export function installFeatures(
   url: string,
   send: (command: Command) => void,
   smoke: boolean,
+  key: () => string,
 ) {
   const book = new Notebook(app.getPath('userData'), safeStorage)
   let panel: BrowserWindow | null = null,
@@ -43,6 +45,16 @@ export function installFeatures(
   function refresh() {
     panel?.webContents.send('live:command', 'refresh')
   }
+  const automation = installAutomation({
+    orb,
+    smoke,
+    key,
+    fromOrb,
+    fromPanel,
+    refresh,
+    voice: () => active,
+    vision: () => vision && active && orb.isVisible() && screen.getPrimaryDisplay().id === primaryId,
+  })
   function dismiss() {
     clearTimeout(timer)
     card?.destroy()
@@ -50,11 +62,13 @@ export function installFeatures(
     drawing = null
   }
   function disable() {
+    automation.stopVisual()
     vision = false
     epoch++
     refresh()
   }
   function end() {
+    automation.reset()
     disable()
     dismiss()
     send('stop')
@@ -141,7 +155,9 @@ export function installFeatures(
     if (fromOrb(e)) showPanel(openSources === true)
   })
   ipcMain.handle('book:read', (e) =>
-    fromPanel(e) ? { ...book.data, active, vision, available: book.available } : null,
+    fromPanel(e)
+      ? { ...book.data, active, vision, available: book.available, control: automation.snapshot() }
+      : null,
   )
   ipcMain.handle('book:memories', (e) =>
     fromOrb(e) && book.available ? book.data.memories.map((m) => m.text) : [],
@@ -232,6 +248,7 @@ export function installFeatures(
     send('blind')
   })
   return {
+    shutdown: automation.close,
     showPanel,
     toggleVision,
     end,
@@ -241,6 +258,7 @@ export function installFeatures(
     setActive(value: boolean) {
       active = value
       if (!value) {
+        automation.reset()
         disable()
         dismiss()
       }

@@ -18,11 +18,19 @@ const text = {
 }
 function App() {
   const [view, setView] = useState(initial)
+  const [action, setAction] = useState<import('../electron/controls').ActionUpdate>({
+    current: '',
+    pending: null,
+  })
   const controller = useRef<LiveController | null>(null)
   useEffect(() => {
     if (!window.jarvisLive) return
     const c = new LiveController(window.jarvisLive, setView)
     controller.current = c
+    const unsubscribe = window.jarvisLive.actions((update) => {
+      c.action(update)
+      setAction(update)
+    })
     const off = window.jarvisLive.subscribe((cmd) => {
       if (cmd === 'toggle') c.toggle()
       if (cmd === 'vision' || cmd === 'blind') c.vision(cmd === 'vision')
@@ -31,6 +39,7 @@ function App() {
     window.jarvisLive.ready()
     return () => {
       off()
+      unsubscribe()
       c.stop()
       controller.current = null
     }
@@ -84,31 +93,52 @@ function App() {
         </button>
       </div>
       <section className="caption" aria-live="polite">
-        {view.notice && <small className="notice">{view.notice}</small>}
-        {view.message ? (
-          <p className={view.status === 'error' ? 'error-text' : ''}>{view.message}</p>
-        ) : view.user || view.assistant ? (
+        {action.pending ? (
+          <div className="approve">
+            <div>{action.pending.label}</div>
+            <div>
+              <button onClick={() => void window.jarvisLive.answer(action.pending!.id, 'não')}>
+                Cancelar
+              </button>
+              <button onClick={() => void window.jarvisLive.answer(action.pending!.id, 'confirmo')}>
+                Confirmar
+              </button>
+            </div>
+          </div>
+        ) : (
           <>
-            {view.user && (
-              <p>
-                <b>Você</b> {view.user.slice(-105)}
+            {view.notice && <small className="notice">{view.notice}</small>}
+            {view.message ? (
+              <p className={view.status === 'error' ? 'error-text' : ''}>{view.message}</p>
+            ) : view.user || view.assistant ? (
+              <>
+                {view.user && (
+                  <p>
+                    <b>Você</b> {view.user.slice(-105)}
+                  </p>
+                )}
+                {view.assistant && (
+                  <p>
+                    <b>Jarvis</b> {view.assistant.slice(-135)}
+                  </p>
+                )}
+              </>
+            ) : (
+              <p className="help">
+                {view.status === 'idle' ? 'Clique na esfera ou Ctrl + Alt + J' : 'Fale comigo'}
               </p>
             )}
-            {view.assistant && (
-              <p>
-                <b>Jarvis</b> {view.assistant.slice(-135)}
-              </p>
+            {view.status === 'error' && (
+              <button className="setup" onClick={() => void window.jarvisLive.setup()}>
+                Configurar Gemini
+              </button>
+            )}
+            {action.current && view.status !== 'idle' && (
+              <div className="action-line" title={action.current}>
+                {action.current}
+              </div>
             )}
           </>
-        ) : (
-          <p className="help">
-            {view.status === 'idle' ? 'Clique na esfera ou Ctrl + Alt + J' : 'Fale comigo'}
-          </p>
-        )}
-        {view.status === 'error' && (
-          <button className="setup" onClick={() => void window.jarvisLive.setup()}>
-            Configurar Gemini
-          </button>
         )}
       </section>
     </main>

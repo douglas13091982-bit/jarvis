@@ -480,3 +480,125 @@ button:focus-visible {
   font-weight: 600;
   overflow-wrap: anywhere;
 }
+
+.pc-box {
+  margin: 18px 0;
+  padding: 18px;
+  border: 1px solid #2c4859;
+  border-radius: 14px;
+  background: linear-gradient(125deg, #123040, #0e1d2c);
+}
+.pc-bar,
+.pc-tools,
+.pending,
+.action-log article {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.pc-bar,
+.pending {
+  justify-content: space-between;
+}
+.pc-box p {
+  color: #a7c1d0;
+  margin: 6px 0 0;
+  line-height: 1.5;
+  font-size: 13px;
+}
+.pc-tools {
+  margin-top: 16px;
+  flex-wrap: wrap;
+}
+.pc-box button,
+.pc-tools select,
+.pending button,
+.approve button {
+  font-size: 12px;
+  border-radius: 8px;
+  padding: 8px 12px;
+  border: 1px solid #386079;
+  color: #caf5ff;
+  background: #123042;
+  white-space: nowrap;
+}
+.pc-box button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+.pc-box .primary,
+.approve button:last-child {
+  background: #8cedeb;
+  color: #062029;
+  font-weight: 650;
+}
+.pc-box .cut,
+.pending button,
+.approve button:first-child {
+  background: #412a34;
+  color: #ffcbcc;
+  border-color: #713c4c;
+}
+.pc-tools select {
+  min-width: 120px;
+  max-width: 250px;
+  text-overflow: ellipsis;
+}
+.pending {
+  padding: 12px;
+  background: #362919;
+  color: #ffdb99;
+  border-radius: 12px;
+  margin-bottom: 15px;
+  font-size: 13px;
+  max-height: 100px;
+  overflow: auto;
+}
+.pending span {
+  overflow-wrap: anywhere;
+}
+.action-log article {
+  gap: 12px;
+  padding: 10px 15px;
+}
+.action-log time {
+  margin-left: auto;
+  white-space: nowrap;
+}
+.action-log i {
+  height: 7px;
+  width: 7px;
+  flex: none;
+  border-radius: 50%;
+  background: #7caaff;
+}
+.action-log [data-kind='ask'] {
+  background: #fbc471;
+}
+.action-log [data-kind='done'] {
+  background: #6ae5ac;
+}
+.action-log [data-kind='error'] {
+  background: #ff8383;
+}
+.approve > div:first-child {
+  color: #ffe2a6;
+  max-height: 39px;
+  overflow: auto;
+  line-height: 1.5;
+}
+.approve button {
+  font-size: 11px;
+  padding: 4px 15px;
+  margin: 4px 3px 0;
+}
+.action-line {
+  padding: 2px;
+  color: #f6cd8c;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  overflow: hidden;
+}
+.caption:has(.action-line) p {
+  -webkit-line-clamp: 1;
+}

@@ -1,4 +1,4 @@
-name: Jarvis Live Electron - Etapa 2
+name: Jarvis Live Electron - Etapa 3
 on:
   workflow_dispatch:
   push:
@@ -26,6 +26,12 @@ jobs:
       - name: Verificar esfera, painel, cartão e armazenamento local
         working-directory: desktop-live
         run: npm run smoke
+      - name: Chrome em perfil temporário e formulário de teste
+        working-directory: desktop-live
+        run: node tests/chrome.smoke.ts
+      - name: Bloco de Notas e escrita na Área de Trabalho
+        working-directory: desktop-live
+        run: node tests/windows.smoke.ts
       - name: Instalador Windows
         working-directory: desktop-live
         run: npm run dist:win

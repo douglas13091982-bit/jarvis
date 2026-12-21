@@ -1,6 +1,18 @@
 import { contextBridge, ipcRenderer } from 'electron'
 import type { Command, JarvisAPI } from './shared'
 const api: JarvisAPI = {
+  task: (id, name, args) => ipcRenderer.invoke('pc:task', id, name, args),
+  answer: (id, answer) => ipcRenderer.invoke('pc:answer', id, answer),
+  cancel: (id) => ipcRenderer.invoke('pc:cancel', id),
+  control: (on) => ipcRenderer.invoke('pc:switch', on),
+  chrome: () => ipcRenderer.invoke('pc:chrome'),
+  windows: () => ipcRenderer.invoke('pc:windows'),
+  choose: (id) => ipcRenderer.invoke('pc:choose', id),
+  actions(fn) {
+    const cb = (_: Electron.IpcRendererEvent, u: import('./controls').ActionUpdate) => fn(u)
+    ipcRenderer.on('pc:status', cb)
+    return () => ipcRenderer.removeListener('pc:status', cb)
+  },
   snapshot: () => ipcRenderer.invoke('book:read'),
   memories: () => ipcRenderer.invoke('book:memories'),
   record: (turn, complete) => ipcRenderer.invoke('book:record', turn, complete),

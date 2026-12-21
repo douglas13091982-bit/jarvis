@@ -208,7 +208,7 @@ function openOrb() {
   win.webContents.on('did-fail-load', () => {
     if (smoke) app.exit(1)
   })
-  features = installFeatures(win, url, send, smoke)
+  features = installFeatures(win, url, send, smoke, key)
   void win.loadFile(index)
 }
 if (!app.requestSingleInstanceLock()) app.quit()
@@ -311,7 +311,13 @@ else {
     })
     .catch(() => app.exit(1))
   app.on('window-all-closed', () => app.quit())
-  app.on('before-quit', () => {
+  app.on('before-quit', (event) => {
+    if (quitting || !features) return
+    event.preventDefault()
+    void Promise.race([
+      features.shutdown(),
+      new Promise((resolve) => setTimeout(resolve, 2500)),
+    ]).finally(() => app.quit())
     quitting = true
     tokenAbort?.abort()
     globalShortcut.unregisterAll()

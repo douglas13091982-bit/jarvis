@@ -10,7 +10,7 @@ const date = (at: number) =>
   })
 export function Panel() {
   const [book, setBook] = useState<Snapshot>()
-  const [tab, setTab] = useState<'Memória' | 'Histórico' | 'Fontes'>('Memória')
+  const [tab, setTab] = useState<'Memória' | 'Histórico' | 'Fontes' | 'Ações'>('Memória')
   const [query, filter] = useState('')
   const [pending, confirm] = useState('')
   const [error, warn] = useState('')
@@ -81,103 +81,109 @@ export function Panel() {
         </div>
       </header>
       <nav>
-        {(['Memória', 'Histórico', 'Fontes'] as const).map((t) => (
+        {(['Memória', 'Histórico', 'Fontes', 'Ações'] as const).map((t) => (
           <button aria-pressed={tab === t} key={t} onClick={() => select(t)}>
             {t}
           </button>
         ))}
       </nav>
-      <div className="filter">
-        <input
-          value={query}
-          onChange={(e) => filter(e.target.value)}
-          aria-label="Filtrar"
-          placeholder={'Buscar em ' + tab.toLowerCase() + '…'}
-        />
-        {tab === 'Histórico' && !!book?.history.length && action('all', 'Limpar histórico')}
-      </div>
-      {book && !book.available && (
-        <p className="alert">
-          Armazenamento protegido indisponível. Não foi possível carregar ou salvar dados.
-        </p>
-      )}
-      {error && (
-        <p className="alert" role="status">
-          {error}
-        </p>
-      )}
-      <section className="list">
-        {tab === 'Memória'
-          ? memories.map((m) => (
-              <article key={m.id} className="memory">
-                <div>
-                  <p>{m.text}</p>
-                  <time>{date(m.at)}</time>
-                </div>
-                {action(m.id, 'Apagar')}
-              </article>
-            ))
-          : turns.map((t, i) => (
-              <article key={t.at + '-' + i}>
-                <time>{date(t.at)}</time>
-                {t.user && (
-                  <p>
-                    <b>Você</b>
-                    {t.user}
-                  </p>
-                )}
-                {tab === 'Histórico' && t.assistant && (
-                  <p>
-                    <b>Jarvis</b>
-                    {t.assistant}
-                  </p>
-                )}
-                {t.sources.map((s) => (
-                  <button
-                    className="link"
-                    title={s.url}
-                    key={s.url}
-                    onClick={() =>
-                      void api.openSource(s.url).then((ok) => {
-                        if (!ok) warn('Não foi possível abrir a fonte.')
-                      })
-                    }
-                  >
-                    {s.title} ↗
-                  </button>
-                ))}
-              </article>
-            ))}
-        {book && !(tab === 'Memória' ? memories.length : turns.length) && (
-          <div className="empty">
-            <strong>
-              {query
-                ? 'Nenhum resultado'
-                : tab === 'Memória'
-                  ? 'O que quer que eu lembre?'
-                  : tab === 'Fontes'
-                    ? 'Nenhuma fonte registrada'
-                    : 'Sem conversas salvas'}
-            </strong>
-            <p>
-              {query
-                ? 'Tente outro termo.'
-                : tab === 'Memória'
-                  ? 'Diga “Jarvis, lembra que eu prefiro respostas curtas”.'
-                  : tab === 'Fontes'
-                    ? 'Os links aparecem quando a pesquisa do Google retorna fontes.'
-                    : 'As transcrições das conversas aparecem aqui.'}
-            </p>
+      {tab === 'Ações' ? (
+        <Actions book={book} />
+      ) : (
+        <>
+          <div className="filter">
+            <input
+              value={query}
+              onChange={(e) => filter(e.target.value)}
+              aria-label="Filtrar"
+              placeholder={'Buscar em ' + tab.toLowerCase() + '…'}
+            />
+            {tab === 'Histórico' && !!book?.history.length && action('all', 'Limpar histórico')}
           </div>
-        )}
-      </section>
-      <footer>
-        {tab === 'Memória'
-          ? 'As memórias entram nas próximas conversas com o Gemini. Apagá-las preserva o histórico.'
-          : tab === 'Histórico'
-            ? 'Até 150 interações locais. Limpar o histórico preserva as memórias.'
-            : 'Os links abrem no navegador padrão. Limpar o histórico remove essas fontes.'}
-      </footer>
+          {book && !book.available && (
+            <p className="alert">
+              Armazenamento protegido indisponível. Não foi possível carregar ou salvar dados.
+            </p>
+          )}
+          {error && (
+            <p className="alert" role="status">
+              {error}
+            </p>
+          )}
+          <section className="list">
+            {tab === 'Memória'
+              ? memories.map((m) => (
+                  <article key={m.id} className="memory">
+                    <div>
+                      <p>{m.text}</p>
+                      <time>{date(m.at)}</time>
+                    </div>
+                    {action(m.id, 'Apagar')}
+                  </article>
+                ))
+              : turns.map((t, i) => (
+                  <article key={t.at + '-' + i}>
+                    <time>{date(t.at)}</time>
+                    {t.user && (
+                      <p>
+                        <b>Você</b>
+                        {t.user}
+                      </p>
+                    )}
+                    {tab === 'Histórico' && t.assistant && (
+                      <p>
+                        <b>Jarvis</b>
+                        {t.assistant}
+                      </p>
+                    )}
+                    {t.sources.map((s) => (
+                      <button
+                        className="link"
+                        title={s.url}
+                        key={s.url}
+                        onClick={() =>
+                          void api.openSource(s.url).then((ok) => {
+                            if (!ok) warn('Não foi possível abrir a fonte.')
+                          })
+                        }
+                      >
+                        {s.title} ↗
+                      </button>
+                    ))}
+                  </article>
+                ))}
+            {book && !(tab === 'Memória' ? memories.length : turns.length) && (
+              <div className="empty">
+                <strong>
+                  {query
+                    ? 'Nenhum resultado'
+                    : tab === 'Memória'
+                      ? 'O que quer que eu lembre?'
+                      : tab === 'Fontes'
+                        ? 'Nenhuma fonte registrada'
+                        : 'Sem conversas salvas'}
+                </strong>
+                <p>
+                  {query
+                    ? 'Tente outro termo.'
+                    : tab === 'Memória'
+                      ? 'Diga “Jarvis, lembra que eu prefiro respostas curtas”.'
+                      : tab === 'Fontes'
+                        ? 'Os links aparecem quando a pesquisa do Google retorna fontes.'
+                        : 'As transcrições das conversas aparecem aqui.'}
+                </p>
+              </div>
+            )}
+          </section>
+          <footer>
+            {tab === 'Memória'
+              ? 'As memórias entram nas próximas conversas com o Gemini. Apagá-las preserva o histórico.'
+              : tab === 'Histórico'
+                ? 'Até 150 interações locais. Limpar o histórico preserva as memórias.'
+                : 'Os links abrem no navegador padrão. Limpar o histórico remove essas fontes.'}
+          </footer>
+        </>
+      )}
     </main>
   )
 }
@@ -236,5 +242,114 @@ export function Card() {
         </>
       )}
     </button>
+  )
+}
+
+function Actions({ book }: { book?: Snapshot }) {
+  const [windows, setWindows] = useState<{ id: string; title: string }[]>([])
+  const [message, setMessage] = useState('')
+  const control = book?.control
+  const enabled = !!control?.enabled
+  async function open() {
+    setMessage('Abrindo o Chrome…')
+    try {
+      setMessage(
+        (await api.chrome())
+          ? 'Chrome aberto. Faça login pessoalmente.'
+          : 'Falha ao abrir. Confira os detalhes abaixo.',
+      )
+    } catch {
+      setMessage('O Chrome não respondeu.')
+    }
+  }
+  async function refresh() {
+    try {
+      const list = await api.windows()
+      setWindows(list)
+      setMessage(list.length ? 'Escolha a janela que deseja operar.' : 'Não há janelas disponíveis.')
+    } catch {
+      setMessage('Não consegui listar as janelas.')
+    }
+  }
+  return (
+    <>
+      <div className="pc-box">
+        <div className="pc-bar">
+          <div>
+            <strong>Controle do computador</strong>
+            <p>
+              {enabled
+                ? 'Ativo nesta sessão de voz. Ctrl + Alt + P interrompe a sessão.'
+                : book?.active
+                  ? 'Permite ao Gemini ler páginas do Chrome do Jarvis e propor ações.'
+                  : 'Inicie a voz com Ctrl + Alt + J para permitir o controle.'}
+            </p>
+          </div>
+          <button
+            className={enabled ? 'cut' : 'primary'}
+            disabled={!book?.active}
+            onClick={() => {
+              setMessage('')
+              setWindows([])
+              void api.control(!enabled)
+            }}
+          >
+            {enabled ? 'Desativar' : 'Permitir controle'}
+          </button>
+        </div>
+        <div className="pc-tools">
+          <button onClick={() => void open()}>Abrir o Chrome do Jarvis ↗</button>
+          <button disabled={!enabled} onClick={() => void refresh()}>
+            Listar janelas
+          </button>
+          {enabled && windows.length > 0 && (
+            <select
+              aria-label="Janela autorizada"
+              defaultValue=""
+              onChange={(e) =>
+                void api
+                  .choose(e.target.value)
+                  .then((ok) => setMessage(ok ? 'Janela selecionada.' : 'Seleção removida.'))
+              }
+            >
+              <option value="">Selecione uma janela</option>
+              {windows.map((w) => (
+                <option key={w.id} value={w.id}>
+                  {w.title}
+                </option>
+              ))}
+            </select>
+          )}
+        </div>
+        {control?.selected && <p>Janela escolhida · {control.selected}</p>}
+        {message && <p role="status">{message}</p>}
+      </div>
+      {control?.pending && (
+        <div className="pending">
+          <span>{control.pending.label}</span>
+          <button onClick={() => void api.cancel()}>Cancelar</button>
+        </div>
+      )}
+      <section className="list action-log">
+        {control?.events.length ? (
+          control.events.map((e, i) => (
+            <article key={i}>
+              <i data-kind={e.status} />
+              <p>{e.label}</p>
+              <time>{date(e.at)}</time>
+            </article>
+          ))
+        ) : (
+          <div className="empty">
+            <strong>Nenhuma ação registrada</strong>
+            <p>Experimente pedir “Jarvis, abra a pasta Downloads”.</p>
+          </div>
+        )}
+      </section>
+      <footer>
+        O operador visual usa o monitor principal com a visão ligada e pode gerar cobrança adicional no
+        Gemini. Revise cada ação antes de confirmar.
+      </footer>
+    </>
   )
 }

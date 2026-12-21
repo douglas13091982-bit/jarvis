@@ -4,7 +4,16 @@ export type Command = 'toggle' | 'stop' | 'vision' | 'blind' | 'refresh' | 'sour
 export type TokenResult = { ok: true; token: string } | { ok: false; message: string }
 export type LiveStatus = 'idle' | 'connecting' | 'listening' | 'speaking' | 'error'
 export type Rect = { x: number; y: number; width: number; height: number }
+import type { ActionUpdate, ToolResult } from './controls'
 export interface JarvisAPI {
+  task(id: string, name: string, args: Record<string, unknown>): Promise<ToolResult>
+  answer(id: string, choice: string): Promise<boolean>
+  cancel(id?: string): Promise<void>
+  control(on: boolean): Promise<boolean>
+  chrome(): Promise<boolean>
+  windows(): Promise<{ title: string; id: string }[]>
+  choose(id: string): Promise<boolean>
+  actions(fn: (update: ActionUpdate) => void): () => void
   snapshot(): Promise<Snapshot>
   memories(): Promise<string[]>
   record(turn: Turn, complete: boolean): Promise<string>
