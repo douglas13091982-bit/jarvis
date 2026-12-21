@@ -1,4 +1,4 @@
-import { GeminiSettings } from './gemini'
+import { Provider } from './router'
 import { useState } from 'react'
 import { themes, voices, sizes, type Desk, type tabs } from '../electron/desk'
 const days = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb']
@@ -7,9 +7,11 @@ export function DeskPanel({
   desk,
   tab,
   keyStatus,
+  router,
   busy,
 }: {
   desk: Desk
+  router: import('../electron/router').RouterState
   keyStatus: import('../electron/shared').KeyStatus
   busy: boolean
   tab: (typeof tabs)[number]
@@ -43,7 +45,7 @@ export function DeskPanel({
       )}
       {tab === 'Ajustes' ? (
         <section className="list extras">
-          <GeminiSettings status={keyStatus} busy={busy} voice={prefs.voice} />
+          <Provider state={router} keys={keyStatus} busy={busy} voice={prefs.voice} />
           <article className="customize">
             <div className="demo" data-theme={prefs.theme} data-size={prefs.size}>
               <div className="orb" style={{ '--level': 0 } as React.CSSProperties}>
@@ -85,11 +87,11 @@ export function DeskPanel({
           </article>
           <article className="voice-row">
             <div>
-              <h2>Voz do Jarvis</h2>
+              <h2>Voz do Gemini</h2>
               <p>Vale a partir da próxima conversa.</p>
             </div>
             <select
-              aria-label="Voz do Jarvis"
+              aria-label="Voz do Gemini"
               value={prefs.voice}
               onChange={(e) => run('prefs', { ...prefs, voice: e.target.value })}
             >

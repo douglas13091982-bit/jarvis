@@ -1,6 +1,15 @@
 import { contextBridge, ipcRenderer } from 'electron'
 import type { Command, JarvisAPI } from './shared'
 const api: JarvisAPI = {
+  router: (action, model = '', key = '') => ipcRenderer.invoke('router:manage', action, model, key),
+  routing: () => ipcRenderer.invoke('router:enabled'),
+  localStart: () => ipcRenderer.invoke('router:start'),
+  localPcm: (data) => ipcRenderer.send('router:pcm', data),
+  localEvent(fn) {
+    const cb = (_: Electron.IpcRendererEvent, v: import('./router').VoiceEvent) => fn(v)
+    ipcRenderer.on('router:event', cb)
+    return () => ipcRenderer.removeListener('router:event', cb)
+  },
   beginKey: (value) => ipcRenderer.invoke('key:begin', value),
   finishKey: (id, ok) => ipcRenderer.invoke('key:finish', id, ok),
   removeKey: () => ipcRenderer.invoke('key:remove'),

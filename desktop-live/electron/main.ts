@@ -135,11 +135,12 @@ function openOrb() {
       { label: active ? 'Parar conversa' : 'Iniciar conversa', click: toggle },
       {
         label: features.vision ? 'Desligar visão' : 'Compartilhar tela com Gemini',
+        enabled: !features.routing,
         accelerator: 'Control+Alt+V',
         click: () => features.toggleVision(),
       },
       { label: 'Abrir painel', click: () => features.showPanel() },
-      { label: 'Configurar Gemini', accelerator: 'Control+Alt+K', click: setup },
+      { label: 'Configurar voz e IA', accelerator: 'Control+Alt+K', click: setup },
       {
         label: 'Revisar ação pendente',
         click: () => features.showPanel('review'),
@@ -207,7 +208,7 @@ else {
       )
       ipcMain.handle('live:configured', (e) => trusted(e) && !!key())
       ipcMain.handle('live:token', (e) =>
-        trusted(e) ? mint() : { ok: false, message: 'Solicitação inválida.' },
+        trusted(e) && !features.routing ? mint() : { ok: false, message: 'Solicitação inválida.' },
       )
       ipcMain.handle('live:setup', (e) => {
         if (trusted(e)) return setup()

@@ -1,4 +1,5 @@
 """Offline Pipecat worker. JSON lines over inherited pipes only, no API credentials."""
+
 import asyncio
 import base64
 import json
@@ -22,10 +23,12 @@ def send(kind, **kwargs):
 
 def load_voice():
     d = "vits-piper-pt_BR-faber-medium/"
-    vits = so.OfflineTtsVitsModelConfig(model=d+"pt_BR-faber-medium.onnx",
-        tokens=d+"tokens.txt", data_dir=d+"espeak-ng-data")
-    return so.OfflineTts(so.OfflineTtsConfig(
-        model=so.OfflineTtsModelConfig(vits=vits, num_threads=2)))
+    vits = so.OfflineTtsVitsModelConfig(
+        model=d + "pt_BR-faber-medium.onnx", tokens=d + "tokens.txt", data_dir=d + "espeak-ng-data"
+    )
+    return so.OfflineTts(
+        so.OfflineTtsConfig(model=so.OfflineTtsModelConfig(vits=vits, num_threads=2))
+    )
 
 
 class Listen(FrameProcessor):
@@ -41,8 +44,12 @@ class Listen(FrameProcessor):
         self.vad = so.VoiceActivityDetector(self.vad_config, buffer_size_in_seconds=30)
         prefix = "sherpa-onnx-whisper-tiny/tiny-"
         self.rec = so.OfflineRecognizer.from_whisper(
-            encoder=prefix+"encoder.int8.onnx", decoder=prefix+"decoder.int8.onnx",
-            tokens=prefix+"tokens.txt", language="pt", num_threads=2)
+            encoder=prefix + "encoder.int8.onnx",
+            decoder=prefix + "decoder.int8.onnx",
+            tokens=prefix + "tokens.txt",
+            language="pt",
+            num_threads=2,
+        )
 
     async def process_frame(self, frame, direction):
         await super().process_frame(frame, direction)
@@ -51,7 +58,7 @@ class Listen(FrameProcessor):
             return
         if self.paused:
             return
-        self.vad.accept_waveform(np.frombuffer(frame.audio, dtype="<i2").astype(np.float32)/32768)
+        self.vad.accept_waveform(np.frombuffer(frame.audio, dtype="<i2").astype(np.float32) / 32768)
         if self.vad.empty():
             return
         self.paused = True
@@ -80,16 +87,17 @@ class Speak(FrameProcessor):
             return
         text = re.sub(r"https?://\S+|[*#_`]", " ", frame.text)[:550].strip()
         audio = self.tts.generate(text or "Confira a resposta no painel.")
-        samples = np.clip(np.asarray(audio.samples)*32000, -32768, 32767).astype("<i2")
+        samples = np.clip(np.asarray(audio.samples) * 32000, -32768, 32767).astype("<i2")
         if not len(samples) or audio.sample_rate != 22050:
             self.emit("error")
             return
-        self.emit("audio", pcm=base64.b64encode(samples[:22050*45]).decode("ascii"))
+        self.emit("audio", pcm=base64.b64encode(samples[: 22050 * 45]).decode("ascii"))
         self.listener.paused = False
 
 
 async def main(test):
     events = asyncio.Queue()
+
     def emit(kind, **data):
         if test:
             events.put_nowait((kind, data))
@@ -99,7 +107,9 @@ async def main(test):
     tts = load_voice()
     listener = Listen(emit)
     p = Pipeline([listener, Speak(tts, listener, emit)])
-    worker = PipelineWorker(p, idle_timeout_secs=None, enable_rtvi=False, enable_turn_tracking=False)
+    worker = PipelineWorker(
+        p, idle_timeout_secs=None, enable_rtvi=False, enable_turn_tracking=False
+    )
 
     async def feed(pcm):
         await worker.queue_frame(InputAudioRawFrame(audio=pcm, sample_rate=16000, num_channels=1))
@@ -108,10 +118,10 @@ async def main(test):
         if test:
             phrase = tts.generate("Qual é a capital do Brasil?")
             x = np.array(phrase.samples)
-            samples = np.interp(np.arange(0, len(x), 22050/16000), np.arange(len(x)), x)
-            pcm = bytes(8192) + (samples*32000).astype("<i2").tobytes() + bytes(48000)
-            for i in range(0, len(pcm)-1023, 1024):
-                await feed(pcm[i:i+1024])
+            samples = np.interp(np.arange(0, len(x), 22050 / 16000), np.arange(len(x)), x)
+            pcm = bytes(8192) + (samples * 32000).astype("<i2").tobytes() + bytes(48000)
+            for i in range(0, len(pcm) - 1023, 1024):
+                await feed(pcm[i : i + 1024])
             assert (await events.get())[0] == "thinking"
             kind, data = await events.get()
             assert kind == "heard" and len(data["text"]) > 4, data

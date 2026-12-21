@@ -1,8 +1,6 @@
 """Build-time only: create a self-contained Windows voice runtime for electron-builder."""
-from concurrent.futures import ThreadPoolExecutor
+
 import hashlib
-import os
-from pathlib import Path
 import shutil
 import subprocess
 import sys
@@ -10,6 +8,8 @@ import tarfile
 import time
 import urllib.request
 import zipfile
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
 
 src = Path(__file__).resolve().parent
 root = src.parent / "dist-electron" / "voice"
@@ -20,11 +20,22 @@ if root.exists():
 root.mkdir()
 base = "https://github.com/k2-fsa/sherpa-onnx/releases/download/"
 assets = [
-    ("https://www.python.org/ftp/python/3.13.12/python-3.13.12-embed-amd64.zip",
-     "76f238f606250c87c6beac75dccd35ee99070a13490555936abb6cb64ecce3d0"),
-    (base+"asr-models/silero_vad.onnx", "9e2449e1087496d8d4caba907f23e0bd3f78d91fa552479bb9c23ac09cbb1fd6"),
-    (base+"asr-models/sherpa-onnx-whisper-tiny.tar.bz2", "c46116994e539aa165266d96b325252728429c12535eb9d8b6a2b10f129e66b1"),
-    (base+"tts-models/vits-piper-pt_BR-faber-medium.tar.bz2", "7add3f923ad6bc25ca8a192805fd1a64d1b3893e4611c4a9719545a825039a83"),
+    (
+        "https://www.python.org/ftp/python/3.13.12/python-3.13.12-embed-amd64.zip",
+        "76f238f606250c87c6beac75dccd35ee99070a13490555936abb6cb64ecce3d0",
+    ),
+    (
+        base + "asr-models/silero_vad.onnx",
+        "9e2449e1087496d8d4caba907f23e0bd3f78d91fa552479bb9c23ac09cbb1fd6",
+    ),
+    (
+        base + "asr-models/sherpa-onnx-whisper-tiny.tar.bz2",
+        "c46116994e539aa165266d96b325252728429c12535eb9d8b6a2b10f129e66b1",
+    ),
+    (
+        base + "tts-models/vits-piper-pt_BR-faber-medium.tar.bz2",
+        "7add3f923ad6bc25ca8a192805fd1a64d1b3893e4611c4a9719545a825039a83",
+    ),
 ]
 
 
@@ -58,9 +69,23 @@ def unpack(item):
 
 
 def install():
-    subprocess.run([sys.executable, "-m", "pip", "install", "--no-compile", "--no-deps",
-                    "--disable-pip-version-check", "--no-warn-script-location",
-                    "-r", str(src / "requirements.txt"), "-t", str(root / "packages")], check=True)
+    subprocess.run(
+        [
+            sys.executable,
+            "-m",
+            "pip",
+            "install",
+            "--no-compile",
+            "--no-deps",
+            "--disable-pip-version-check",
+            "--no-warn-script-location",
+            "-r",
+            str(src / "requirements.txt"),
+            "-t",
+            str(root / "packages"),
+        ],
+        check=True,
+    )
 
 
 with ThreadPoolExecutor(5) as pool:
@@ -71,5 +96,6 @@ with ThreadPoolExecutor(5) as pool:
 (root / "python313._pth").write_text("python313.zip\n.\npackages\n", encoding="ascii")
 for name in ("voice.py", "NOTICE.md"):
     shutil.copyfile(src / name, root / name)
-subprocess.run([str(root / "python.exe"), "-I", "-B", "voice.py", "--test"], cwd=root,
-               check=True, timeout=110)
+subprocess.run(
+    [str(root / "python.exe"), "-I", "-B", "voice.py", "--test"], cwd=root, check=True, timeout=110
+)

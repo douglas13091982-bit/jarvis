@@ -89,7 +89,7 @@ export function Panel() {
         </strong>
         <div className="state">
           <button className="config-link" onClick={() => select('Ajustes')}>
-            {book?.keyStatus.configured ? 'Gemini Live' : 'Configurar Gemini'}
+            {book?.router.enabled ? '9Router' : 'Voz e IA'}
           </button>
           <i className={book?.active ? 'ok' : ''} />
           {book?.active ? 'Voz ligada' : 'Em espera'}
@@ -141,6 +141,7 @@ export function Panel() {
           <DeskPanel
             key={tab}
             desk={book.desk}
+            router={book.router}
             keyStatus={book.keyStatus}
             busy={book.active || book.vision}
             tab={tab as (typeof tabs)[number]}

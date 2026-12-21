@@ -940,3 +940,81 @@ button:focus-visible {
     flex-wrap: wrap;
   }
 }
+.extras .provider {
+  margin: 16px 0 0;
+  background: linear-gradient(110deg, #102c39, #101e2e);
+  border-color: #345769;
+}
+.provider .key-heading small {
+  max-width: 55%;
+  overflow-wrap: anywhere;
+}
+.provider .row {
+  margin-top: 12px;
+  flex-wrap: wrap;
+}
+.provider .row button[aria-pressed='true'] {
+  background: #194554;
+  border-color: #65d1d9;
+  color: #a2fbf1;
+}
+.route-body p {
+  line-height: 1.5;
+  font-size: 13px;
+}
+.route-body small {
+  color: #9cbfce;
+}
+.extras .route-form {
+  background: none;
+  border: none;
+  padding: 0;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+  margin: 15px 0 10px;
+}
+.extras .route-form label {
+  font-size: 13px;
+  color: #cfe7f1;
+  min-width: 0;
+}
+.extras .route-form input {
+  display: block;
+  background: #091824;
+  border: 1px solid #355368;
+  color: #f0f9ff;
+  font-size: 14px;
+  margin-top: 6px;
+  padding: 10px 12px;
+  width: 100%;
+  border-radius: 8px;
+}
+.extras .route-form input:focus {
+  outline: 1px solid #75e0dc;
+}
+.extras .route-form .row {
+  margin-top: 0;
+  grid-column: 1/-1;
+}
+.extras .route-form .activate {
+  background: #85e6dd;
+  color: #06242d;
+  font-weight: 600;
+}
+.extras .provider button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+.extras .provider .route-result {
+  color: #ffbca8;
+  font-weight: 500;
+}
+.extras .provider .route-result[data-ok='true'] {
+  color: #85efc0;
+}
+@media (max-width: 610px) {
+  .extras .route-form {
+    grid-template-columns: 1fr;
+  }
+}

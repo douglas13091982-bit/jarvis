@@ -1,7 +1,8 @@
 export function pcmToBase64(buffer: ArrayBuffer): string {
   let s = ''
   const bytes = new Uint8Array(buffer)
-  for (let i = 0; i < bytes.length; i += 8192) s += String.fromCharCode(...bytes.subarray(i, i + 8192))
+  for (let i = 0; i < bytes.length; i += 8192)
+    s += String.fromCharCode(...bytes.subarray(i, i + 8192))
   return btoa(s)
 }
 export function decodePcm(base64: string): Float32Array {
@@ -40,11 +41,11 @@ export class Playback {
   get playing() {
     return this.sources.size > 0
   }
-  play(base64: string) {
+  play(base64: string, sampleRate = 24000) {
     const data = decodePcm(base64)
     if (!data.length) return
     if (this.next - this.context.currentTime > 25) throw new Error('playback overflow')
-    const buffer = this.context.createBuffer(1, data.length, 24000)
+    const buffer = this.context.createBuffer(1, data.length, sampleRate)
     buffer.getChannelData(0).set(data)
     const src = this.context.createBufferSource()
     src.buffer = buffer
