@@ -22,7 +22,12 @@ EXPECTED_NAMES = [
     # apps
     "list_open_apps",
     "open_app",
+    "focus_app",
     "close_app",
+    "desktop_read",
+    "desktop_action",
+    "desktop_vision",
+    "desktop_stop",
     # web
     "open_website",
     "web_search",

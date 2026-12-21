@@ -8,6 +8,56 @@ em [docs/DIARIO.md](docs/DIARIO.md).
 
 ## [Não publicado]
 
+### 0.15.0 • Visão ao vivo no Windows
+
+1. Ative **Controlar janelas do Windows** em **Configurações → Permissões**, salve e conecte a voz.
+2. Abra o programa desejado. Em **Visão ao vivo**, escolha a janela e confirme.
+   Por voz, experimente “Jarvis, acompanhe o Bloco de Notas ao vivo”.
+3. Mantenha essa janela em primeiro plano. Pergunte “O que mudou na janela?”.
+   Para encerrar, pressione **Esc** ou use **Parar**.
+
+O Jarvis envia ao Gemini até uma imagem por segundo da janela selecionada por até dez minutos.
+Isso consome cota da API. Use apenas conteúdo que você possa compartilhar. A perda de foco
+ou de conexão encerra a sessão. A reconexão exige nova autorização. A seleção agora inclui
+outros programas que oferecem controles do Windows. Cliques exigem confirmação e a digitação
+direta continua limitada ao Bloco de Notas vazio. Use os comandos específicos para navegador
+e WhatsApp. Algumas janelas protegidas ou com controles personalizados podem ficar indisponíveis.
+
+### 0.14.0 • Controle de uma janela do Windows
+
+1. Em **Configurações → Permissões**, ative **Controlar janelas do Windows** e salve.
+   Para o Jarvis iniciar o programa, ative também **Abrir e fechar programas**.
+2. Abra um Bloco de Notas vazio e diga “Jarvis, escreva lista de viagem no Bloco de Notas”.
+   Confira o nome da janela e autorize o texto. O Jarvis não salva o documento.
+3. Para testar o ponteiro, diga “Jarvis, mostre onde clicar para abrir o menu Editar”.
+   Para testar a análise visual, diga “Jarvis, descreva a imagem da janela do Paint”.
+
+A autorização dura até dois minutos. O painel mostra o programa, o prazo e **Parar**.
+Use Esc para cancelar os próximos passos. Dizer “pare” depende do microfone e da transcrição.
+Uma ação já concluída ou uma imagem já enviada não é desfeita.
+
+O Gemini recebe a lista de controles e seus rótulos após a autorização inicial.
+Cada imagem requer um novo consentimento e usa a cota da API. Só a janela escolhida
+é capturada. Não há vídeo contínuo. Evite janelas com informações confidenciais.
+Cada clique e preenchimento pede confirmação. O controle usa a acessibilidade do Windows,
+portanto alguns botões podem não aparecer. Escrita direta só em campo vazio do Bloco de Notas.
+Programas compatíveis nesta etapa incluem Bloco de Notas, Calculadora, Paint, Word,
+Excel e PowerPoint. Navegador e WhatsApp seguem com os comandos e permissões próprios.
+
+### Assistente no Windows e WhatsApp
+
+- Em **Configurações → Conexões**, ligue a permissão e escolha **Abrir ou verificar WhatsApp**.
+  O botão e a voz usam o mesmo WhatsApp Web em uma janela separada. Se aparecer um QR,
+  leia pelo celular e clique novamente para verificar a conexão.
+- “Jarvis, abra a conversa com Ana” mostra a conversa sem narrar o conteúdo. Abrir pode
+  marcar a conversa como lida. “Mande pelo WhatsApp para Ana que chego às seis” pede
+  confirmação com o nome e o texto. Confira os dois antes de clicar em **Sim**.
+- O navegador continua processando eventos entre comandos. Se a janela fechar, o
+  próximo pedido pode recriá-la. O envio preserva rascunhos, confere a conversa e
+  não repete uma tentativa sem confirmação. A verificação é visual, sem garantia de entrega.
+- Com a permissão de programas, “Volte para o Excel” restaura a janela. Havendo
+  várias, diga parte do título para escolher. A voz pode executar pedidos em sequência.
+
 ### Corrigido
 
 - WhatsApp: o Jarvis às vezes abria o aplicativo do WhatsApp ou o site no navegador comum

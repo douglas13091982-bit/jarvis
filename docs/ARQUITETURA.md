@@ -1,6 +1,6 @@
 # Arquitetura do Jarvis
 
-Este documento descreve a versão 0.12.2 e explica como as peças se conectam. Se você está começando, leia de cima
+Este documento descreve a versão 0.15.0 e explica como as peças se conectam. Se você está começando, leia de cima
 para baixo: primeiro o fluxo, depois o papel de cada arquivo.
 
 ## Fluxo do modo voz
@@ -334,7 +334,10 @@ lógica de voz.
 | `jarvis/tools/permissoes.py` | Modelo das permissões (`arquivos` em 4 níveis, `apps`, `internet`, `navegador`, `whatsapp`, `email`, `outros_drives`), padrão tudo desligado, mapa ferramenta → exigência (ferramenta fora do mapa = bloqueada), mensagens e a lista "Sempre bloqueado" do painel. |
 | `jarvis/tools/office_tools.py` | `draft_email`: `mailto:` quando cabe, senão `.eml` com `X-Unsent: 1` em `Documentos\Jarvis\Rascunhos`. Nunca envia. |
 | `jarvis/tools/system_tools.py` | `current_time`. |
-| `jarvis/tools/app_tools.py` | `list_open_apps`, `open_app`, `close_app`. |
+| `jarvis/tools/desktop_tools.py` | Vincula a autorização à janela e ao processo. O controle comum dura até dois minutos e a visão ao vivo, até dez. Cada leitura renova os números. O painel lista janelas elegíveis por identificador temporário e permite parar a sessão. A voz conectada envia JPEGs ao Gemini Live (até 1 por segundo, repetição após 15 s). A perda de foco ou conexão encerra a transmissão. |
+| `jarvis/os_integration/desktop.py` | UI Automation via pythonnet e captura com PrintWindow. A janela deve manter o foco. Sem injeção global de teclas e sem armazenamento de imagens. |
+| `jarvis/tools/app_tools.py` | `list_open_apps`, `open_app`, `focus_app`, `close_app`. |
+| `jarvis/tools/whatsapp_tools.py` | Perfil persistente e executor único por processo para a voz e o botão em Conexões. A interface só pode abrir a janela. O envio pela voz exige a permissão vigente e confirmação manual. |
 | `jarvis/tools/web_tools.py` | `open_website`, `web_search`. |
 | `jarvis/tools/file_tools.py` | `create_folder`, `list_folder`, `find_file`, `open_file`, `move_or_rename`, `copy_item`, `create_text_file`, `read_file` (texto, PDF com texto, Word, Excel; até 25 MB e 20 mil caracteres), `write_word_document` (`.docx` novo, nunca sobrescreve), `delete_to_trash`. |
 | `scripts/gerar_amostras_voz.py` | Gera as amostras das 8 vozes com o TTS do Gemini (uma vez; pula as que existem; nunca mostra a chave). |

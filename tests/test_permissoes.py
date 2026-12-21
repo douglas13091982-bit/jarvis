@@ -23,6 +23,7 @@ from jarvis.ui.api_config import METODOS_PUBLICOS, ApiJs, estado_config, ponte_j
 DESLIGADO = {
     "arquivos": "nenhum",
     "apps": False,
+    "desktop": False,
     "internet": False,
     "navegador": False,
     "whatsapp": False,
@@ -34,6 +35,7 @@ DESLIGADO = {
 TUDO = {
     "arquivos": "ler_gravar_excluir",
     "apps": True,
+    "desktop": True,
     "internet": True,
     "navegador": True,
     "whatsapp": True,
@@ -52,7 +54,12 @@ CONTRATO: dict[str, tuple[str, Any] | None] = {
     "use_drive_for_memory": None,
     "list_open_apps": ("apps", True),
     "open_app": ("apps", True),
+    "focus_app": ("apps", True),
     "close_app": ("apps", True),
+    "desktop_read": ("desktop", True),
+    "desktop_action": ("desktop", True),
+    "desktop_vision": ("desktop", True),
+    "desktop_stop": None,
     "open_website": ("internet", True),
     "web_search": ("internet", True),
     "read_webpage": ("internet", True),
@@ -172,6 +179,7 @@ def test_mensagem_de_bloqueio_do_contrato() -> None:
 
 # Hora e a memoria do proprio Jarvis (so o memorias.md dele) nao dependem de permissao.
 SEMPRE_LIBERADAS = {
+    "desktop_stop",
     "current_time",
     "remember",
     "forget",
@@ -207,7 +215,8 @@ def test_cada_nivel_de_arquivos(nivel: str) -> None:
 
 
 @pytest.mark.parametrize(
-    "categoria", ["apps", "internet", "navegador", "whatsapp", "downloads", "comandos", "email"]
+    "categoria",
+    ["apps", "desktop", "internet", "navegador", "whatsapp", "downloads", "comandos", "email"],
 )
 def test_cada_categoria_liga_so_as_suas(categoria: str) -> None:
     ligado = {**DESLIGADO, categoria: True}
@@ -249,6 +258,11 @@ def test_ferramenta_desconhecida_bloqueada_mesmo_com_tudo_ligado(ferramenta: Any
 )
 def test_validar_e_estrito(dados: object) -> None:
     assert permissoes.validar(dados) is None
+
+
+def test_atualizacao_da_013_mantem_permissoes_e_desliga_desktop() -> None:
+    antigo = {k: v for k, v in TUDO.items() if k != "desktop"}
+    assert permissoes.normalizar(antigo) == {**antigo, "desktop": False}
 
 
 def test_validar_aceita_o_modelo_completo() -> None:

@@ -23,6 +23,7 @@ from jarvis.tools import permissoes
 from jarvis.tools.app_tools import AppTools
 from jarvis.tools.browser_tools import BrowserTools
 from jarvis.tools.command_tools import CommandTools
+from jarvis.tools.desktop_tools import DesktopTools, analisar_imagem
 from jarvis.tools.download_tools import DownloadTools
 from jarvis.tools.file_tools import FileTools
 from jarvis.tools.memory_tools import MemoryTools
@@ -40,6 +41,9 @@ __all__ = ["ToolRegistry", "confirm_timeout_for"]
 SLOW_TOOLS = frozenset(
     {
         "delete_to_trash",
+        "desktop_read",
+        "desktop_action",
+        "desktop_vision",
         # navegador (abre o Edge, carrega paginas e pode esperar um "sim"), download e comandos
         "browser_open",
         "browser_read",
@@ -153,14 +157,23 @@ class ToolRegistry:
                 return confirm(titulo, mensagem)
             return windows.confirm_dialog(titulo, mensagem, timeout_s=prazo_janela)
 
+        self._desktop = DesktopTools(
+            confirmar=confirmar,
+            permitido=lambda: permissoes.permitido("desktop_read", self.permissoes()),
+            analisar=lambda png, pergunta: analisar_imagem(settings, png, pergunta),
+        )
         self._navegador = BrowserTools(confirm=confirmar)
         atexit.register(self._navegador.fechar_tudo)
-        self._whatsapp = WhatsAppTools(confirm=confirmar)
-        atexit.register(self._whatsapp.fechar_tudo)
+        self._whatsapp = WhatsAppTools(
+            confirm=confirmar,
+            permitido=lambda: permissoes.permitido("whatsapp_open", self.permissoes()),
+            prazo_s=settings.delete_timeout_s,
+        )
         providers: tuple[Any, ...] = (
             SystemTools(),
             MemoryTools(confirm=confirmar),
             self._apps,
+            self._desktop,
             WebTools(),
             self._navegador,
             self._whatsapp,
@@ -179,6 +192,11 @@ class ToolRegistry:
                     name, safe_tool(getattr(provider, name)), self._permissoes_atuais
                 )
         logger.info("ferramentas registradas: %s", ", ".join(self._tools))
+
+    @property
+    def desktop(self) -> DesktopTools:
+        """O monitor de vídeo usa o mesmo dono das ferramentas desta sessão de voz."""
+        return self._desktop
 
     def _outros_drives(self) -> bool:
         return permissoes.outros_drives(_ler_permissoes(self._permissoes_atuais))

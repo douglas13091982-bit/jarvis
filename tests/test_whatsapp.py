@@ -139,6 +139,41 @@ def _ferramentas(
     return WhatsAppTools(confirm=confirmar, executor=ExecutorFalso(sessao)), sessao, perguntas
 
 
+def test_abrir_conversa_sem_ler_nem_enviar() -> None:
+    wpp, sessao, perguntas = _ferramentas()
+    assert "João Pedro" in wpp.whatsapp_open("joao")
+    assert "mais de uma" in wpp.whatsapp_open("maria")
+    assert sessao.aberto == "João Pedro"
+    assert not hasattr(sessao, "limite") and not perguntas and not sessao.enviados
+
+
+def test_revogar_durante_confirmacao_impede_envio() -> None:
+    sessao = SessaoFalsa()
+    ligado = True
+
+    def confirmar(titulo: str, mensagem: str) -> bool:
+        nonlocal ligado
+        ligado = False
+        return True
+
+    wpp = WhatsAppTools(confirmar, ExecutorFalso(sessao), permitido=lambda: ligado)
+    assert "desligado" in wpp.whatsapp_send("joao", "Oi")
+    assert not sessao.enviados
+
+
+def test_sessao_trocada_com_mesmo_titulo_nao_envia() -> None:
+    executor = ExecutorFalso(SessaoFalsa())
+
+    def confirmar(titulo: str, mensagem: str) -> bool:
+        executor.sessao = SessaoFalsa()
+        executor.sessao.aberto = "João Pedro"
+        return True
+
+    wpp = WhatsAppTools(confirmar, executor)
+    assert "não enviei" in wpp.whatsapp_send("joao", "Oi")
+    assert not executor.sessao.enviados
+
+
 def test_open_conectado_e_com_qr() -> None:
     wpp, sessao, _ = _ferramentas()
     assert "conectado" in wpp.whatsapp_open()
@@ -290,6 +325,29 @@ def test_sessao_real_ler_nao_lidas_e_conversa(sessao_real: Any) -> None:
         }
     ]
     assert sessao_real.abrir_conversa("ninguem")[0] == "nenhum"
+
+
+def test_sessao_qr_e_lista_visivel(sessao_real: Any) -> None:
+    assert sessao_real.abrir()
+    sessao_real._page.evaluate("""() => {
+        document.querySelector('#pane-side').hidden = true;
+        const qr = document.createElement('canvas');
+        qr.setAttribute('aria-label', 'Leia o QR code');
+        document.body.append(qr);
+    }""")
+    assert not sessao_real.abrir()
+    sessao_real._page.evaluate("document.querySelector('#pane-side').hidden = false")
+    assert sessao_real.abrir()
+
+
+def test_sessao_preserva_rascunho(sessao_real: Any) -> None:
+    sessao_real.abrir()
+    sessao_real.abrir_conversa("Maria Souza")
+    caixa = sessao_real._page.locator(wa.SELETORES["caixa"]).first
+    caixa.fill("Rascunho do usuário")
+    with pytest.raises(ErroWhatsApp, match="rascunho"):
+        sessao_real.enviar("Outra mensagem")
+    assert caixa.inner_text() == "Rascunho do usuário"
 
 
 def test_sessao_real_envia_e_confirma(sessao_real: Any) -> None:

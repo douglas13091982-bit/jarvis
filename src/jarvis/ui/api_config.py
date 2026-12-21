@@ -16,7 +16,9 @@ from __future__ import annotations
 import functools
 import logging
 import os
+import secrets
 import sys
+import time
 import types
 import webbrowser
 from collections.abc import Callable, Mapping
@@ -28,7 +30,9 @@ from jarvis import __version__, armazenamento, memoria, verificacao, vozes
 from jarvis.config import Settings
 from jarvis.logging_setup import registrar_segredos
 from jarvis.microfone import MSG_EM_USO, TesteMicrofone, tocar_pcm
+from jarvis.os_integration.desktop import Alvo
 from jarvis.tools import permissoes
+from jarvis.tools.desktop_tools import CONTROLE
 from jarvis.ui import preferencias
 
 if TYPE_CHECKING:
@@ -54,12 +58,17 @@ PASTAS: tuple[str, ...] = ("pasta_config", "pasta_logs")
 # Nomes exatos do contrato (um teste garante que sao os unicos metodos publicos).
 METODOS_PUBLICOS: tuple[str, ...] = (
     "abrir_link",
+    "abrir_whatsapp",
     "amostra_voz",
     "aplicar_configuracao",
     "concluir_configuracao",
     "conexao_desligar",
     "conexao_ligar",
     "conexoes_estado",
+    "desktop_estado",
+    "desktop_iniciar",
+    "desktop_janelas",
+    "desktop_parar",
     "elevenlabs_desligar",
     "elevenlabs_listar_vozes",
     "elevenlabs_salvar",
@@ -251,6 +260,8 @@ class ApiJs:
         abrir_url: Callable[[str], bool] | None = None,
         abrir_pasta: Callable[[Path], bool] | None = None,
     ) -> None:
+        self._opcoes_desktop: dict[str, Alvo] = {}
+        self._fim_opcoes = 0.0
         self._carregar = carregar_settings or _carregar_padrao
         self._controlador = controlador
         self._janela = janela
@@ -277,7 +288,8 @@ class ApiJs:
             janela.on_mic_teste(nivel)
 
     def _encerrar(self) -> None:
-        """Para o teste do microfone (a janela chama ao fechar)."""
+        """Para o compartilhamento e o teste do microfone ao fechar."""
+        CONTROLE.parar()
         self._microfone.parar()
 
     # ------------------------------------------------------------------ visual
@@ -425,7 +437,58 @@ class ApiJs:
             return {"ok": False, "mensagem": MSG_PERMISSOES}
         if not preferencias.salvar_permissoes(validas):
             return {"ok": False, "mensagem": MSG_SALVAR_FALHOU}
+        if not validas["desktop"]:
+            CONTROLE.parar()
         return {"ok": True, "mensagem": MSG_PERMISSOES_OK, "permissoes": validas}
+
+    @_seguro(_falha)
+    def desktop_estado(self) -> dict[str, Any]:
+        """Expõe só o aplicativo e o prazo, sem títulos, controles ou imagens."""
+        return CONTROLE.estado()
+
+    @_seguro(_falha)
+    def desktop_janelas(self) -> dict[str, Any]:
+        """Lista local de janelas com identificadores temporários, sem capturar pixels."""
+        voz = CONTROLE.voz
+        self._opcoes_desktop.clear()
+        if not permissoes.permitido("desktop_read", preferencias.carregar_permissoes()):
+            return {
+                "ok": False,
+                "mensagem": "Ative Controlar janelas do Windows em Permissões e salve.",
+            }
+        if voz is None:
+            return {"ok": False, "mensagem": "Conecte a voz do Jarvis e tente novamente."}
+        opcoes = {secrets.token_hex(12): alvo for alvo in voz.motor.janelas()[:60]}
+        self._fim_opcoes = time.monotonic() + 60
+        self._opcoes_desktop = opcoes
+        return {
+            "ok": True,
+            "janelas": [
+                {"id": chave, "app": alvo.janela.process, "titulo": alvo.janela.title[:140]}
+                for chave, alvo in opcoes.items()
+            ],
+        }
+
+    @_seguro(_falha)
+    def desktop_iniciar(self, chave: object) -> dict[str, Any]:
+        """A escolha local ainda requer consentimento na janela nativa do Windows."""
+        voz = CONTROLE.voz
+        alvo = self._opcoes_desktop.pop(chave, None) if isinstance(chave, str) else None
+        self._opcoes_desktop.clear()
+        if voz is None or alvo is None or time.monotonic() >= self._fim_opcoes:
+            return {"ok": False, "mensagem": "Atualize as janelas e selecione novamente."}
+        if not voz.permitido() or alvo not in voz.motor.janelas():
+            return {"ok": False, "mensagem": "Janela ou permissão alterada. Atualize a lista."}
+        resposta = voz.compartilhar(alvo)
+        if not resposta.startswith("Visão ao vivo autorizada"):
+            return {"ok": False, "mensagem": resposta[:190]}
+        return CONTROLE.estado()
+
+    @_seguro(_falha)
+    def desktop_parar(self) -> dict[str, Any]:
+        """Permite interromper, nunca iniciar controle a partir do HTML."""
+        CONTROLE.parar()
+        return CONTROLE.estado()
 
     # --------------------------------------------------------------- conexoes
     @_seguro(_falha)
@@ -448,7 +511,8 @@ class ApiJs:
                 "nome": "WhatsApp (pelo WhatsApp Web)",
                 "descricao": (
                     "Lê, avisa das mensagens novas e responde. Cada envio pede o seu sim. "
-                    "Depois de ligar, diga: “Jarvis, abre o WhatsApp” e leia o QR code uma vez."
+                    "Use o botão ou diga “Jarvis, abre o WhatsApp”. Se aparecer um QR code, "
+                    "leia com o celular e clique de novo para verificar."
                 ),
                 "estado": "ligado" if perms.get("whatsapp") is True else "desligado",
                 "acao": "alternar",
@@ -466,6 +530,19 @@ class ApiJs:
                 }
             )
         return {"ok": True, "mensagem": "", "cartoes": cartoes}
+
+    @_seguro(_falha)
+    def abrir_whatsapp(self) -> dict[str, Any]:
+        """Abre a mesma janela da voz, sem dar à página acesso a mensagens."""
+        from jarvis.tools.whatsapp_tools import WhatsAppTools
+
+        def permitido() -> bool:
+            return permissoes.permitido("whatsapp_open", preferencias.carregar_permissoes())
+
+        if not permitido():
+            return {"ok": False, "mensagem": "Ligue a permissão do WhatsApp primeiro."}
+        mensagem = WhatsAppTools(permitido=permitido).whatsapp_open()
+        return {"ok": mensagem.startswith("WhatsApp conectado"), "mensagem": mensagem}
 
     def _alternar_conexao(self, ident: object, ligado: bool) -> dict[str, Any]:
         chave = CONEXOES_ALTERNAVEIS.get(ident) if isinstance(ident, str) else None
