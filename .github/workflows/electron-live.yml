@@ -35,6 +35,18 @@ jobs:
       - name: Instalador Windows
         working-directory: desktop-live
         run: npm run dist:win
+      - name: Testar aplicativo empacotado e auxiliar nativo
+        working-directory: desktop-live/release/win-unpacked
+        timeout-minutes: 2
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $pixel = 'test' | & '.\resources\JarvisOperator.exe'
+          if ($LASTEXITCODE -ne 0 -or $pixel -ne '1279') { throw 'Falha no auxiliar empacotado' }
+          $process = Start-Process -FilePath '.\Jarvis Live.exe' -ArgumentList '--smoke-test' -PassThru
+          if (-not $process.WaitForExit(50000)) { $process.Kill(); throw 'O aplicativo não iniciou a tempo' }
+          if ($process.ExitCode -ne 0) { throw "Erro do aplicativo empacotado $($process.ExitCode)" }
+          Write-Output 'Aplicativo empacotado e auxiliar OK'
       - uses: actions/upload-artifact@v4
         with:
           name: Jarvis-Live-Windows-x64

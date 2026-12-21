@@ -18,7 +18,8 @@ import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { explainError, placeWindow, readEnvKey, type Command, type TokenResult } from './shared'
-const smoke = !app.isPackaged && process.argv.includes('--smoke-test')
+const smoke =
+  (!app.isPackaged || process.env.GITHUB_ACTIONS === 'true') && process.argv.includes('--smoke-test')
 if (smoke) app.setPath('userData', mkdtempSync(path.join(tmpdir(), 'jarvis-live-test-')))
 app.setName('Jarvis Live')
 let win: BrowserWindow | null = null,

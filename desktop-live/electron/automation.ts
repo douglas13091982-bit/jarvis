@@ -137,8 +137,7 @@ export function installAutomation(o: {
         w.signal.throwIfAborted()
         if (a.acao === 'abrir') {
           const url = site(a.url)
-          if (new URL(url).search || new URL(url).hash)
-            await w.approve('Abrir no Chrome do Jarvis o endereço ' + url + '?')
+          await w.approve('Abrir no Chrome do Jarvis o endereço ' + url + '?')
         }
         return web.run(page, a, w)
       }
