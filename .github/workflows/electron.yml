@@ -1,0 +1,44 @@
+name: Jarvis Desktop Electron
+on:
+  workflow_dispatch:
+  push:
+    branches: [feature/gemini-live-reference-upgrade]
+    paths: ['desktop/**', 'src/jarvis/electron_bridge.py', 'packaging/engine*', '.github/workflows/electron.yml']
+permissions:
+  contents: read
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Dependências Electron
+        working-directory: desktop
+        run: npm install --no-audit --no-fund
+      - name: Testes TypeScript e build
+        working-directory: desktop
+        run: |
+          npm test
+          npm run build
+      - name: Motor Python
+        run: |
+          python -m pip install -r packaging/requirements-build.txt
+          python -m pip install --no-deps .
+          python -m unittest discover -s desktop/tests -p "test_*.py"
+          python -m PyInstaller --noconfirm --clean --distpath dist-engine --workpath build-engine packaging/engine.spec
+      - name: Teste de protocolo do motor empacotado
+        run: python desktop/tests/smoke_engine.py
+      - name: Instalador Windows
+        working-directory: desktop
+        run: npm run dist:win
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Jarvis-Desktop-Windows-x64
+          path: desktop/release/*Setup*.exe
+          if-no-files-found: error
