@@ -1,34 +1,42 @@
-# Jarvis Live — etapa 1 (v0.14.0)
-O projeto independente `desktop-live` é uma implementação nova do roteiro de [Matheus Battisti](https://gist.github.com/matheusbattisti/e33b36bebbf11750c8ec53f0d8f1b912): Electron, React, TypeScript e Tailwind, com SDK JS do Gemini Live. Não depende de Python. O Jarvis Desktop v0.13 permanece em `desktop/`, sem substituição nesta prévia.
+# Jarvis Live 0.15.0 para Windows x64
 
-## Começar
-1. Windows x64: extraia o artefato do workflow **Jarvis Live Electron - Etapa 1**, execute `Jarvis-Live-Setup-0.14.0-x64.exe` (não assinado) e abra Jarvis Live.
-2. Clique com o botão direito na esfera e use **Configurar Gemini**. Crie uma chave em https://aistudio.google.com/apikey. Copie o arquivo `.env.example` da pasta aberta para `.env` (sem extensão .txt) e coloque a chave depois de `GEMINI_API_KEY=`. Pode usar a variável de ambiente `GEMINI_API_KEY` no Windows em vez do arquivo. Não compartilhe a chave. O processo principal lê a chave; a interface só recebe um token de uso único.
-3. Clique na esfera ou pressione Ctrl+Alt+J. Fale ao microfone em português brasileiro. Use fones para reduzir eco. O modelo é `gemini-4-live`, como no roteiro. O microfone envia áudio para o Gemini durante a conversa; veja os termos e preços do seu projeto no Google AI Studio.
-4. Clique de novo ou Ctrl+Alt+P para interromper a conversa. Ctrl+Alt+H oculta/mostra; ocultar desliga o microfone por privacidade. Arraste pela alça sobre a esfera para mover; a posição é salva. Botão direito para sair.
-5. Se a chave ou cota estiver incorreta, a esfera apresenta uma mensagem em português.
+Segunda etapa do [roteiro de Matheus Battisti](https://gist.github.com/matheusbattisti/e33b36bebbf11750c8ec53f0d8f1b912). O aplicativo usa Electron, React, Tailwind, TypeScript e o SDK JS do Gemini Live. A versão 0.15 atualiza o Jarvis Live 0.14. O Jarvis Desktop com motor Python permanece em outra pasta do repositório.
+
+## Instalação
+
+Extraia o ZIP do fluxo **Jarvis Live Electron - Etapa 2**. Abra `Jarvis-Live-Setup-0.15.0-x64.exe` e inicie Jarvis Live. O instalador não tem assinatura digital. O diretório de configurações permanece o mesmo da 0.14.
+
+Se faltar a chave, clique com o botão direito na esfera e escolha **Configurar Gemini**. Ao abrir a pasta, copie `.env.example` para `.env`, sem extensão .txt, e coloque a [chave do Google AI Studio](https://aistudio.google.com/apikey) depois de `GEMINI_API_KEY=`. A variável de ambiente do Windows com esse nome tem prioridade. Mantenha o arquivo privado. A interface de voz recebe um token temporário. O modelo é `gemini-4-live`. Use fones para reduzir o eco.
+
+## Usar e testar
+
+- Clique na esfera ou pressione **Ctrl + Alt + J** para iniciar ou parar a conversa. Use a alça acima da esfera para movê-la.
+- **Ctrl + Alt + V** alterna a visão e inicia a voz se necessário. A visão começa desligada. O anel âmbar tracejado indica espera e o contínuo indica envio. O Gemini recebe imagens JPEG do monitor principal inteiro, no máximo uma por segundo. Antes de ativar, feche qualquer conteúdo sensível. O Jarvis não grava essas imagens em disco. Imagens já enviadas podem continuar no contexto da sessão. Desligar a visão mantém a voz.
+- Abra um texto de teste no monitor principal, selecione uma frase, ligue a visão e pergunte “O que está selecionado?”. Repita depois de três minutos. Desligue a visão e verifique que o indicador sumiu.
+- **Ctrl + Alt + P** encerra a sessão. **Ctrl + Alt + H** oculta ou mostra a esfera. Ocultar, bloquear a sessão do Windows ou suspender o computador encerra o compartilhamento e o microfone.
+- Diga “Jarvis, lembra que eu prefiro respostas curtas”. Espere o aviso de memória salva. Encerre a conversa e inicie outra. Pergunte “Como eu prefiro as respostas?”. O app reconhece pedidos diretos na transcrição, sem extrair lembranças do conteúdo da tela.
+- Pergunte “Pesquise a previsão do tempo de hoje em Joinville e diga de qual fonte você tirou”. A pesquisa é uma ferramenta do Gemini. Os links enviados pelo Google aparecem na aba **Fontes** depois da resposta. Nem toda resposta inclui links.
+- Peça “Explique com um desenho como funciona uma compra pela internet”. Um cartão com diagrama em SVG pode ser exibido junto da esfera por até 30 segundos. Clique nele para fechar.
+- Abra **Painel** na esfera ou **Abrir painel** no menu do botão direito. Pesquise as transcrições, remova uma lembrança ou limpe todo o histórico. Apagar uma memória afeta as próximas sessões. Se também quiser remover a transcrição local, limpe o histórico. O contexto já enviado ao Gemini não é apagado por esses controles.
+
+## Dados e limites
+
+O arquivo local `conversas-v1.bin` na pasta do aplicativo usa a proteção do Windows via Electron safeStorage. Contém até 60 memórias e as últimas 150 interações transcritas, com fontes quando disponíveis. Apenas as memórias são incluídas como contexto pessoal em novas conversas. O microfone, os quadros de tela autorizados e as perguntas de pesquisa usam serviços do Google. Evite falar senhas ou mostrar dados privados. Consulte os termos e as tarifas do projeto no AI Studio.
+
+A sessão usa compressão de contexto e até três tentativas de reconexão após falhas transitórias. O áudio e a visão pausam durante a reconexão. Sem um identificador de retomada válido, o Jarvis informa quando entra em uma nova conversa. Parte da última fala pode se perder. Esta versão ainda não opera os aplicativos do PC.
 
 ## Desenvolvimento
-Node.js 24:
+
+Com Node.js 24, execute na pasta `desktop-live`:
+
 ```powershell
-cd desktop-live
 npm ci
+npm test
+npm run build
+npm run smoke
 npm run jarvis
 ```
-Em desenvolvimento, pode pôr `.env` em `desktop-live`. Testes: `npm test`; compilação: `npm run build`; teste de abertura/fechamento da janela Electron: `npm run smoke` (precisa de desktop gráfico). Installer Windows: `npm run dist:win`. Dependências travadas no lockfile.
 
-## Arquitetura e segurança
-- Janela sem moldura, transparente, sempre por cima, com React e Tailwind; estilo visual próprio.
-- Processo principal limita IPC à janela local, não permite navegação externa, não entrega a chave permanente. O token v1beta é criado sem informar datas de expiração, seguindo a precaução do material. Renderizador isolado e sandbox habilitado; microfone somente para a esfera e somente durante a sessão.
-- Captura PCM little-endian 16 kHz/32 ms com AudioWorklet; saída PCM 24 kHz em fila. Interrupção descarta a fila. Legendas da transcrição e estados da esfera vêm dos eventos da API.
-- Esta primeira etapa só conversa: não executa ferramentas, portanto não substitui ainda o Jarvis anterior. Não expõe serviços HTTP ou portas. O teste gráfico não utiliza chave, microfone ou a API; teste real requer PC Windows, dispositivo de áudio e chave Gemini válida.
+O teste gráfico usa pasta temporária e exemplos locais, sem abrir microfone, tirar capturas ou chamar o Gemini. O teste de uso real precisa de Windows, chave com acesso ao modelo, internet e áudio. Para empacotar no Windows use `npm run dist:win`.
 
-## Próximos passos do roteiro (em ordem)
-- [ ] Etapa 1: validar no Windows de Douglas a janela, os atalhos, áudio real, legendas e interrupção.
-- [ ] Etapa 2: visão com ativação explícita, retomada de sessão, pesquisa, memória, cartões e painel.
-- [ ] Etapa 3: Chrome com perfil dedicado, leitura e ações DOM; operador visual supervisionado, confirmações vinculadas a ações e freio.
-- [ ] Etapa 4: skills, notas, rotinas e ajustes.
-- [ ] Etapa 5: agente de programação em pasta isolada, tarefas assíncronas, revisão de permissões e preview.
-- [ ] Depois: WhatsApp remoto com autenticação própria e permissões mínimas; não executar texto de terceiros como comandos.
-
-Documentação técnica: [referência do autor](https://gist.github.com/matheusbattisti/e33b36bebbf11750c8ec53f0d8f1b912), [Gemini 4 Live](https://aistudio.google.com/docs/models/gemini-4-live), [tokens temporários](https://aistudio.google.com/docs/live-api/ephemeral-tokens), [capacidades Live](https://aistudio.google.com/docs/live-api/capabilities).
+[Visão](https://aistudio.google.com/docs/live-api/capabilities) · [Ferramentas](https://aistudio.google.com/docs/live-api/tools) · [Sessões](https://aistudio.google.com/docs/live-api/session-management)
