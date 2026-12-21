@@ -55,3 +55,14 @@ test('a Live oferece as funções de organização e projeto uma única vez', ()
   ])
     assert.equal(names.split('"name":"' + name + '"').length, 2)
 })
+
+test('funções de listagem sem argumentos omitem esquema vazio', () => {
+  const tools = configuration([]).tools as {
+    functionDeclarations?: { name: string; parameters?: unknown }[]
+  }[]
+  const list = tools
+    .flatMap((t) => t.functionDeclarations || [])
+    .filter((t) => t.name.startsWith('listar_'))
+  assert.equal(list.length, 2)
+  assert.ok(list.every((t) => t.parameters === undefined))
+})

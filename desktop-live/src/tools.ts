@@ -7,6 +7,7 @@ function tool(
   properties: Record<string, Schema>,
   required: string[],
 ): FunctionDeclaration {
+  if (!Object.keys(properties).length) return { name, description }
   return { name, description, parameters: { type: Type.OBJECT, properties, required } }
 }
 export const pcDeclarations = [

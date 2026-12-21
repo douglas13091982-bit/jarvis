@@ -83,3 +83,15 @@ test('alterações por voz exigem autorização e preservam mudanças concorrent
   await d.tool('salvar_nota', args, work)
   assert.equal(readFileSync(dest, 'utf8'), 'novo')
 })
+
+test('previsão avulsa não envia a agenda e nomes curtos não coincidem por engano', (t) => {
+  const { d } = fixture(t)
+  writeFileSync(path.join(d.dir('notes'), 'dia.md'), 'diário pessoal')
+  writeFileSync(path.join(d.dir('notes'), 'projeto.md'), 'gravar no sábado')
+  assert.doesNotMatch(
+    d.notice(d.add('08:15', [3], 'Previsão do tempo amanhã')).prompt,
+    /gravar vídeo/,
+  )
+  assert.doesNotMatch(d.notice(d.add('07:00', [2], 'Bom dia')).prompt, /diário pessoal/)
+  assert.match(d.notice(d.add('07:15', [2], 'Ler a nota projeto')).prompt, /gravar no sábado/)
+})

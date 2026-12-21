@@ -242,13 +242,26 @@ export class Organizer {
   }
   notice(r: Routine, now = new Date()): Notice {
     const request = fold(r.tarefa)
-    const morning = /bom dia|previsao|compromiss|agenda|tempo|manha/.test(request)
+    const tokens = (v: string) =>
+      ' ' +
+      fold(v)
+        .replace(/[^\p{L}\p{N}]+/gu, ' ')
+        .trim() +
+      ' '
+    const mentions = (text: string, title: string) =>
+      !!title.trim() && tokens(text).includes(tokens(title))
+    const morning = mentions(request, 'bom dia') || mentions(request, 'resumo da manhã')
+    const agenda = morning || /\b(?:agenda|compromissos?)\b/.test(request)
     const skills = this.docs('skills').filter(
-      (s) => request.includes(fold(s.title)) || (morning && fold(s.title) === 'bom dia'),
+      (s) => mentions(request, s.title) || (morning && fold(s.title) === 'bom dia'),
     )
-    const context = fold([request, ...skills.map((s) => s.body)].join(' '))
+    const context = [request, ...skills.map((s) => s.body)]
     const notes = this.docs('notes')
-      .filter((n) => context.includes(fold(n.title)) || (morning && fold(n.title) === 'agenda'))
+      .filter(
+        (n) =>
+          (agenda && fold(n.title) === 'agenda') ||
+          context.some((v) => mentions(v, 'nota ' + n.title)),
+      )
       .sort((a, b) => Number(fold(b.title) === 'agenda') - Number(fold(a.title) === 'agenda'))
     const label = 'Rotina · ' + r.tarefa
     return {
