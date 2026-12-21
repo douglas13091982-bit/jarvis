@@ -1,4 +1,4 @@
-name: Jarvis Live Electron - Etapa 4
+name: Jarvis Live Electron - Etapas 4 e 5
 on:
   workflow_dispatch:
   push:
@@ -32,6 +32,9 @@ jobs:
       - name: Bloco de Notas e escrita na Área de Trabalho
         working-directory: desktop-live
         run: node tests/windows.smoke.ts
+      - name: Compilar site de exemplo sem acionar o Claude Code
+        working-directory: desktop-live
+        run: node tests/site.smoke.ts
       - name: Instalador Windows
         working-directory: desktop-live
         run: npm run dist:win
@@ -41,6 +44,9 @@ jobs:
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Stop'
+          foreach ($name in 'build.mjs','package.json','package-lock.json') {
+            if (-not (Test-Path -LiteralPath (Join-Path 'resources/site-kit' $name))) { throw "Falta $name no instalador" }
+          }
           $pixel = 'test' | & '.\resources\JarvisOperator.exe'
           if ($LASTEXITCODE -ne 0 -or $pixel -ne '1279') { throw 'Falha no auxiliar empacotado' }
           $process = Start-Process -FilePath '.\Jarvis Live.exe' -ArgumentList '--smoke-test' -PassThru

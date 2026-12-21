@@ -1,6 +1,6 @@
 {
   "name": "jarvis-live-desktop",
-  "version": "0.17.0",
+  "version": "0.18.0",
   "private": true,
   "description": "Jarvis Live — assistente flutuante para Windows",
   "author": "Douglas Jelinsky",
@@ -56,6 +56,16 @@
       {
         "from": "dist-electron/JarvisOperator.exe",
         "to": "JarvisOperator.exe"
+      },
+      {
+        "from": "site-kit",
+        "to": "site-kit",
+        "filter": [
+          "package.json",
+          "package-lock.json",
+          "build.mjs",
+          "!node_modules/**"
+        ]
       }
     ]
   }

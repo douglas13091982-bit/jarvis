@@ -6,6 +6,7 @@ import {
   type BrowserWindow,
   type IpcMainInvokeEvent,
 } from 'electron'
+import { Projects, cleanProject } from './projects'
 import { deskTools } from './desk'
 import type { Organizer } from './organizer'
 import path from 'node:path'
@@ -15,6 +16,7 @@ import { launch, operate } from './operator'
 import { computerTools, type ActionUpdate, type ToolResult } from './controls'
 
 const labels: Record<string, string> = {
+  pedir_ao_claude_code: 'Pedido ao Claude Code',
   chrome: 'Chrome',
   abrir_site: 'Abrir site no navegador padrão',
   abrir_programa: 'Abrir aplicativo',
@@ -28,6 +30,7 @@ const folders = new Map<string, 'desktop' | 'downloads' | 'documents'>([
   ['documentos', 'documents'],
 ])
 export function installAutomation(o: {
+  notify: (n: import('./desk').Notice) => void
   desk: Organizer
   orb: BrowserWindow
   smoke: boolean
@@ -60,6 +63,32 @@ export function installAutomation(o: {
     },
     (value) => publish(value),
   )
+  const projects = new Projects({
+    desk: o.desk,
+    notify: o.notify,
+    kit: path.join(app.isPackaged ? process.resourcesPath : app.getAppPath(), 'site-kit'),
+    log: (s, kind) => gate.log(s, kind),
+    open: async (url, signal) => {
+      signal.throwIfAborted()
+      const base = await chrome.open()
+      signal.throwIfAborted()
+      const preview = await base.context().newPage()
+      try {
+        signal.throwIfAborted()
+        await preview.goto(url, { waitUntil: 'load', timeout: 15000 })
+        signal.throwIfAborted()
+        await preview.locator('#root > *').first().waitFor({ state: 'attached', timeout: 8000 })
+        signal.throwIfAborted()
+        await preview.bringToFront()
+      } catch (error) {
+        await preview.close().catch(() => {})
+        throw error
+      }
+    },
+  })
+  ipcMain.handle('pc:project-stop', (e) => {
+    if (o.fromPanel(e)) projects.stop()
+  })
   const reset = () => {
     selected = undefined
     choices.clear()
@@ -69,7 +98,10 @@ export function installAutomation(o: {
   ipcMain.handle('pc:switch', (e, on) => {
     if (!o.fromPanel(e) || o.smoke) return false
     if (on === true && o.voice() && o.orb.isVisible()) gate.enable(true)
-    else reset()
+    else {
+      projects.stop()
+      reset()
+    }
     return gate.state.enabled
   })
   ipcMain.handle('pc:chrome', async (e) => {
@@ -141,6 +173,26 @@ export function installAutomation(o: {
       id,
       label,
       async (w) => {
+        if (name === 'pedir_ao_claude_code') {
+          check(!projects.busy, 'Há um site em construção. Aguarde o aviso de conclusão.')
+          const project = cleanProject(a.projeto),
+            brief = field(a.pedido, 3500)
+          await w.approve(
+            'Enviar ao Claude Code o pedido “' +
+              brief +
+              '” para criar ' +
+              project +
+              ', instalar as dependências e abrir a prévia local? Pode haver cobrança.',
+          )
+          w.signal.throwIfAborted()
+          projects.start(project, brief)
+          return {
+            iniciado: true,
+            projeto: project,
+            instrucao:
+              'O trabalho continua em segundo plano. Aguarde o aviso de conclusão e siga conversando normalmente.',
+          }
+        }
         if (personal) return o.desk.tool(name, a, w)
         if (name === 'chrome') {
           const page = await chrome.open()
@@ -198,6 +250,10 @@ export function installAutomation(o: {
     )
   })
   return {
+    get building() {
+      return projects.busy
+    },
+    stopProject: () => projects.stop(),
     log: gate.log.bind(gate),
     reset,
     stopVisual: () => {
@@ -205,6 +261,7 @@ export function installAutomation(o: {
     },
     snapshot: () => ({ ...gate.state, selected: selected ? choices.get(selected) : undefined }),
     close: () => {
+      projects.close()
       reset()
       return chrome.close()
     },

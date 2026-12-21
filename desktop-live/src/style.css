@@ -802,3 +802,12 @@ button:focus-visible {
 .routine span {
   font-size: 12px;
 }
+[data-theme='Violeta'] .orb:not(.error) .outer {
+  filter: hue-rotate(calc(0deg - 75deg));
+}
+[data-theme='Esmeralda'] .orb:not(.error) .outer {
+  filter: hue-rotate(calc(0deg - -47deg));
+}
+[data-theme='Âmbar'] .orb:not(.error) .outer {
+  filter: hue-rotate(calc(0deg - 202deg));
+}

@@ -11,6 +11,15 @@ function tool(
 }
 export const pcDeclarations = [
   tool(
+    'pedir_ao_claude_code',
+    'Encomende um site React/Vite quando Douglas pedir explicitamente. Leia a skill Criar site antes. O trabalho ocorre em segundo plano após confirmação. Não dispare novamente enquanto aguarda.',
+    {
+      projeto: str('Nome simples, único, sem barras nem pontos'),
+      pedido: str('Briefing completo em português, sem credenciais'),
+    },
+    ['projeto', 'pedido'],
+  ),
+  tool(
     'chrome',
     'Use o Chrome do Jarvis, um passo por vez. Use só números da leitura mais recente. O retorno de cada ação já inclui nova leitura. Para pesquisar, prefira abrir a URL da pesquisa. Nunca digite senhas ou códigos de acesso.',
     {

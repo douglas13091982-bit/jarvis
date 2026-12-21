@@ -142,11 +142,12 @@ function App() {
                 Configurar Gemini
               </button>
             )}
-            {action.current && view.status !== 'idle' && (
-              <div className="action-line" title={action.current}>
-                {action.current}
-              </div>
-            )}
+            {action.current &&
+              (view.status !== 'idle' || action.current.includes('Claude Code')) && (
+                <div className="action-line" title={action.current}>
+                  {action.current}
+                </div>
+              )}
           </>
         )}
       </section>

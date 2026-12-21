@@ -27,11 +27,12 @@ export class Announcer {
     this.queue = []
     clearTimeout(this.timer)
     this.finish?.()
+    clearTimeout(this.timer)
     this.show('', 0)
   }
   private next() {
-    clearTimeout(this.timer)
     if (this.finish || !this.queue.length) return
+    clearTimeout(this.timer)
     if (this.busy()) {
       this.timer = setTimeout(() => this.next(), 500)
       return

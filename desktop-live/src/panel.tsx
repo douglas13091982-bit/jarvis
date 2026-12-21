@@ -315,6 +315,14 @@ function Actions({ book }: { book?: Snapshot }) {
           <button disabled={!enabled} onClick={() => void refresh()}>
             Listar janelas
           </button>
+          <button onClick={() => void api.manage('folder', { kind: 'projects' }).then(setMessage)}>
+            Abrir projetos
+          </button>
+          {book?.desk?.building && (
+            <button className="cut" onClick={() => void api.stopProject()}>
+              Parar projeto
+            </button>
+          )}
           {enabled && windows.length > 0 && (
             <select
               aria-label="Janela autorizada"

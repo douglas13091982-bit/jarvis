@@ -16,6 +16,7 @@ export interface JarvisAPI {
   answer(id: string, choice: string): Promise<boolean>
   cancel(id?: string): Promise<void>
   control(on: boolean): Promise<boolean>
+  stopProject(): Promise<void>
   chrome(): Promise<boolean>
   windows(): Promise<{ title: string; id: string }[]>
   choose(id: string): Promise<boolean>

@@ -18,6 +18,7 @@ const api: JarvisAPI = {
   answer: (id, answer) => ipcRenderer.invoke('pc:answer', id, answer),
   cancel: (id) => ipcRenderer.invoke('pc:cancel', id),
   control: (on) => ipcRenderer.invoke('pc:switch', on),
+  stopProject: () => ipcRenderer.invoke('pc:project-stop'),
   chrome: () => ipcRenderer.invoke('pc:chrome'),
   windows: () => ipcRenderer.invoke('pc:windows'),
   choose: (id) => ipcRenderer.invoke('pc:choose', id),

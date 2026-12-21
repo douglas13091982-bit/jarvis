@@ -8,6 +8,7 @@ export type ActionUpdate = { current: string; pending: ActionState['pending']; r
 import { deskTools } from './desk.ts'
 export const computerTools = [
   ...deskTools,
+  'pedir_ao_claude_code',
   'chrome',
   'abrir_programa',
   'abrir_pasta',

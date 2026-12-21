@@ -1,10 +1,10 @@
-# Jarvis Live 0.17.0 para Windows x64
+# Jarvis Live 0.18.0 para Windows x64
 
-Quarta etapa do [roteiro de Matheus Battisti](https://gist.github.com/matheusbattisti/e33b36bebbf11750c8ec53f0d8f1b912). O aplicativo usa Electron, React, Tailwind, TypeScript e o SDK JS do Gemini Live. A versão 0.17.0 atualiza o Jarvis Live 0.15. O Jarvis Desktop com motor Python permanece em outra pasta do repositório.
+Etapas 1 a 5 do [roteiro de Matheus Battisti](https://gist.github.com/matheusbattisti/e33b36bebbf11750c8ec53f0d8f1b912). O aplicativo usa Electron, React, Tailwind, TypeScript e o SDK JS do Gemini Live. A versão 0.18.0 atualiza o Jarvis Live 0.16. O Jarvis Desktop com motor Python permanece em outra pasta do repositório.
 
 ## Instalação
 
-Extraia o ZIP do fluxo **Jarvis Live Electron - Etapa 4**. Abra `Jarvis-Live-Setup-0.17.0-x64.exe` e inicie Jarvis Live. O instalador não tem assinatura digital. O diretório de configurações permanece o mesmo da 0.15.
+Extraia o ZIP do fluxo **Jarvis Live Electron - Etapas 4 e 5**. Abra `Jarvis-Live-Setup-0.18.0-x64.exe` e inicie Jarvis Live. O instalador não tem assinatura digital. O diretório de configurações permanece o mesmo da 0.15.
 
 Se faltar a chave, clique com o botão direito na esfera e escolha **Configurar Gemini**. Ao abrir a pasta, copie `.env.example` para `.env`, sem extensão .txt, e coloque a [chave do Google AI Studio](https://aistudio.google.com/apikey) depois de `GEMINI_API_KEY=`. A variável de ambiente do Windows com esse nome tem prioridade. Mantenha o arquivo privado. A interface de voz recebe um token temporário. O modelo é `gemini-4-live`. Use fones para reduzir o eco.
 
@@ -29,6 +29,22 @@ Se faltar a chave, clique com o botão direito na esfera e escolha **Configurar 
 6. **Ctrl + Alt + P** cancela a tarefa, desativa o controle e encerra a sessão. **Desativar** no painel revoga o controle mantendo a voz. Ações já enviadas a outro aplicativo podem terminar. O histórico das últimas 200 ações fica em memória durante a execução.
 
 O navegador só aceita endereços iniciais HTTPS. Numeração de elementos vale para a última leitura. Campos detectados como senhas não são alvos. Formulários dinâmicos, abas novas, controles dentro de frames e mudanças de página podem exigir intervenção. O operador aceita um conjunto limitado de teclas e gestos completos e interrompe após 15 rodadas. Algumas janelas do sistema e navegadores não podem ser selecionados como operador. Não há execução de comandos livres nem recebimento remoto de mensagens pelo WhatsApp.
+
+## Skills, notas e avisos por voz
+
+- Abra **Painel → Skills**. Os arquivos Markdown ficam em `dados/skills` dentro do diretório de dados do usuário do Jarvis Live. O título na primeira linha começa com `# `, seguido por uma linha iniciada por “Quando usar” com dois-pontos e pelas instruções. Use **Abrir pasta** para editar. Clique em **Atualizar** e reinicie a conversa para recarregar a lista. As instruções orientam o modelo e não dão permissão para enviar mensagens.
+- **Bom dia** usa a previsão de São Paulo por padrão, como no roteiro. Para a sua cidade, peça “Jarvis, bom dia, me fale a previsão de Joinville e os compromissos de hoje”. **Criar site** ajuda a preparar o pedido para o Claude Code. **Responder comentário** sugere respostas curtas para o YouTube com revisão antes de publicar.
+- **Notas** exibe os arquivos de `dados/notas`. A agenda inicial tem três exemplos fictícios do dia de instalação. Substitua-os pelos seus compromissos com datas e horários. Diga “Jarvis, anote na agenda que amanhã às dez tenho reunião”. Confira o texto completo antes de confirmar. O app rejeita uma alteração se o arquivo mudou durante a pergunta. Notas e skills são texto simples. Evite guardar segredos. Arquivos Markdown de até 64 KiB, no máximo 100 por pasta. A leitura por voz tem limite de 16 mil caracteres por arquivo.
+- **Rotinas** permite criar, pausar, retomar, excluir e testar avisos. Diga “Jarvis, crie uma rotina todos os dias às nove para me dizer a previsão de Joinville e meus compromissos da agenda”. Confirme o horário e os dias. A programação usa o relógio local do Windows, com até 32 rotinas. **Testar agora** não muda o próximo disparo. As rotinas não executam comandos no PC.
+- O Jarvis precisa estar aberto, o PC ligado e desbloqueado. Ele verifica o horário a cada 10 segundos e dispara no máximo uma vez por data para cada rotina. Não há recuperação de horários perdidos. A esfera reaparece mesmo se oculta. O aviso usa uma sessão do Gemini sem microfone, compartilhamento de tela ou ferramentas de controle. O pedido e os trechos pertinentes das skills e notas são enviados ao Google. O histórico registra o título da rotina. O aviso pode aguardar uma fala ou confirmação pendente.
+- Em **Ajustes**, escolha entre quatro cores, três tamanhos e oito opções de voz. A esfera muda na hora. A voz passa a valer na próxima conversa. A disponibilidade de vozes depende do Gemini. Preferências e rotinas ficam em `dados/painel.json` em texto simples.
+
+## Criar um site com o Claude Code
+
+1. No Windows, use o Chrome instalado, Node.js 24 com npm no PATH e [Claude Code nativo](https://code.claude.com/docs/en/cli-reference) 2.1.248 ou posterior, atualizado e autenticado. Reinicie o Jarvis após a instalação. A criação usa a conta do Claude Code e pode gerar custos além do Gemini.
+2. Ative a conversa e escolha **Painel → Ações → Permitir controle**. Peça “Jarvis, peça ao Claude Code um site chamado Café Aurora com cardápio e horários”. Confira o pedido antes de aprovar. O progresso aparece em **Ações**. Você pode continuar conversando. Use **Parar projeto** ou **Ctrl + Alt + P** para cancelar. Encerrar só a voz com Ctrl + Alt + J mantém o projeto já autorizado em andamento. Bloquear ou ocultar a esfera também interrompe o projeto.
+3. O Jarvis usa uma pasta nova dentro de `dados/projetos`. **Abrir projetos** mostra os arquivos. Se o nome já existe, use outro. O processo recebe o pedido em segundo plano e devolve App.tsx e CSS. Por segurança o Claude não recebe ferramentas de terminal, de edição direta ou servidores MCP do usuário. O Jarvis grava os arquivos e executa apenas o npm com dependências fixadas e scripts de instalação desativados e o Node com o compilador incluído. A chave do Gemini não é repassada. Uma interrupção pode deixar uma pasta incompleta.
+4. O projeto é um site estático React com TypeScript e Vite. A prévia abre em outra aba do Chrome do Jarvis com um endereço local temporário. Apenas os dois arquivos compilados da última prévia ficam disponíveis até sair do app ou gerar outro site. A prévia bloqueia recursos externos e envios de formulário. Não há backend, publicação ou instalação de pacotes sugeridos pelo modelo. Confira o código gerado antes de colocar um site na internet.
 
 ## Dados e limites
 

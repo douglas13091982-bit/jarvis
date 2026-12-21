@@ -55,6 +55,7 @@ export function installFeatures(
   }
   const automation = installAutomation({
     orb,
+    notify: announce,
     desk,
     smoke,
     key,
@@ -123,6 +124,7 @@ export function installFeatures(
     refresh()
   }
   function end() {
+    automation.stopProject()
     automation.reset()
     disable()
     dismiss()
@@ -222,7 +224,7 @@ export function installFeatures(
     fromPanel(e)
       ? {
           ...book.data,
-          desk: desk.snapshot(),
+          desk: desk.snapshot(automation.building),
           active,
           vision,
           available: book.available,
@@ -404,7 +406,6 @@ export function installFeatures(
             console.log('Painel OK - skills, agenda e ajustes')
             if (!app.isPackaged) {
               const when = new Date(Date.now() + 60000)
-              // Wait until one minute before the target minute rolls over in local wall time.
               const routine = desk.add(
                 when.toTimeString().slice(0, 5),
                 [when.getDay()],
