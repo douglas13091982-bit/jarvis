@@ -2,16 +2,18 @@ name: Jarvis Live Electron - Windows
 on:
   workflow_dispatch:
   push:
-    branches: [feature/gemini-live-reference-upgrade, claude/jarvis-operador]
-    paths: ['desktop-live/**', '.github/workflows/electron-live.yml']
+    branches: [build/jarvis-live-0.21.0-1b40d18]
 permissions:
-  contents: read
+  contents: write
 jobs:
   windows:
     runs-on: windows-latest
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: 1b40d185a36618258904e3f2936fcace7f97dc0a
+          persist-credentials: false
       - uses: actions/setup-node@v4
         with:
           node-version: '24'
@@ -53,8 +55,30 @@ jobs:
           if (-not $process.WaitForExit(50000)) { $process.Kill(); throw 'O aplicativo não iniciou a tempo' }
           if ($process.ExitCode -ne 0) { throw "Erro do aplicativo empacotado $($process.ExitCode)" }
           Write-Output 'Aplicativo empacotado e auxiliar OK'
+      - name: Conferir instalador e SHA-256
+        shell: pwsh
+        run: |
+          $setup = Get-Item -LiteralPath 'desktop-live/release/Jarvis-Live-Setup-0.21.0-x64.exe'
+          $hash = (Get-FileHash -LiteralPath $setup.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
+          "$hash  $($setup.Name)" | Set-Content -LiteralPath "$($setup.FullName).sha256.txt" -Encoding ascii
+          Write-Host "$($setup.Name) $($setup.Length) bytes SHA256=$hash"
       - uses: actions/upload-artifact@v4
         with:
           name: Jarvis-Live-Windows-x64
-          path: desktop-live/release/*Setup*.exe
+          path: |
+            desktop-live/release/*Setup*.exe
+            desktop-live/release/*Setup*.exe.sha256.txt
           if-no-files-found: error
+
+      - name: Disponibilizar o instalador de teste no GitHub Releases
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create jarvis-live-v0.21.0-build${{ github.run_number }} `
+            'desktop-live/release/Jarvis-Live-Setup-0.21.0-x64.exe' `
+            'desktop-live/release/Jarvis-Live-Setup-0.21.0-x64.exe.sha256.txt' `
+            --target 1b40d185a36618258904e3f2936fcace7f97dc0a `
+            --prerelease --latest=false `
+            --title 'Jarvis Live 0.21.0 (teste Windows)' `
+            --notes 'Instalador da atualização do Claude, commit 1b40d185a36618258904e3f2936fcace7f97dc0a. Verifique o SHA-256 antes de instalar.'
