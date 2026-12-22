@@ -6,26 +6,9 @@ Etapas 1 a 5 do [roteiro de Matheus Battisti](https://gist.github.com/matheusbat
 
 Extraia o ZIP do fluxo **Jarvis Live Electron - Windows**. Abra `Jarvis-Live-Setup-0.20.0-x64.exe` e inicie Jarvis Live. O instalador não tem assinatura digital. O diretório de configurações permanece o mesmo da 0.15.
 
-### Usar o 9Router sem Gemini e sem Ollama
+### Versão 0.21: operador por escrito
 
-O instalador inclui o Pipecat, o detector de voz Silero, o Whisper Tiny multilíngue e a voz brasileira Faber do Piper. Não é preciso instalar Python. Mantenha o seu 9Router em execução no mesmo computador.
-
-1. Abra [Combos do 9Router](http://127.0.0.1:20128/dashboard/combos). Se já tiver um combo, copie o nome. Para criar um, use por exemplo **Jarvis**, escolha **Fallback**, selecione dois ou mais modelos de chat de contas conectadas em ordem de preferência e salve. Confira a cobrança de cada conta. O Jarvis não cria contas nem altera combos.
-2. No Jarvis, use **Ctrl + Alt + K → 9Router**. Insira a chave do próprio 9Router se ele exigir autenticação. As chaves dos provedores ficam no 9Router. Use **Listar modelos** ou escreva o nome exato do combo, mesmo que ele não apareça na lista. Um modelo individual também funciona, sem a troca entre modelos do combo.
-3. **Testar e ativar** envia um pedido curto de texto que pode consumir cota. A configuração é protegida pelo Windows em `router-v1.bin` após a resposta. A chave já salva é reutilizada quando o campo está vazio. Para apagá-la, use **Remover conexão**.
-4. Clique na esfera ou use **Ctrl + Alt + J**. Aguarde “Estou ouvindo”. Faça uma pergunta curta e espere a resposta terminar antes de falar novamente. Confira a transcrição em **Histórico** e veja o provedor escolhido no painel do 9Router. O reconhecimento pode errar palavras. Para encerrar use **Ctrl + Alt + P**.
-5. Para voltar, selecione **Gemini Live** em Ajustes, confira a chave e clique em **Ativar Gemini Live**. Trocar a aba sozinha não altera o provedor.
-
-O Jarvis envia texto para `http://127.0.0.1:20128/v1/chat/completions` com até quatro interações anteriores da sessão. O 9Router pode repassar esse texto a mais de um provedor. A decisão de tentar outra conta, inclusive após uma resposta 429, depende das regras do [combo](https://github.com/decolua/9router/blob/master/gitbook/content/en/features/combos.md). Se a cadeia falhar, a sessão para com uma mensagem no painel. Não há troca silenciosa para o Gemini Live. Erros de saldo e cobrança podem variar por serviço.
-
-O áudio fica no PC nesse modo. O Jarvis não envia memórias anteriores, notas ou imagens ao 9Router. Os pedidos de memória explícitos salvos no histórico local podem compor o contexto ao voltar ao Gemini. No modo 9Router as rotinas ficam registradas no histórico, sem fala automática. Visão, ferramentas do computador, projetos, busca, seleção de outras vozes e avisos falados requerem o modo Gemini Live.
-
-### Configurar o Gemini Live
-
-1. Pressione **Ctrl + Alt + K** ou clique com o botão direito na esfera e escolha **Configurar voz e IA**. A seção fica em **Painel → Ajustes**. Se houver uma sessão aberta, encerre com **Ctrl + Alt + P** antes de inserir a chave.
-2. Cole sua [chave do Google AI Studio](https://aistudio.google.com/apikey) no campo protegido. A linha completa `GEMINI_API_KEY=...` também funciona. Use **Testar e salvar**. Se já existir uma chave, deixe o campo vazio e use **Testar chave atual** para conferir a conexão sem trocá-la.
-3. O teste pede um token temporário ao Google e abre uma sessão com o modelo `gemini-4-live` e a voz selecionada. A sessão de teste não liga o microfone, não captura a tela e não envia suas notas, memórias ou conversas. Uma falha preserva a chave anterior. O painel informa problemas de chave, acesso ao modelo, rede, cota ou créditos quando o Google fornece o motivo.
-4. Após o teste bem-sucedido, a nova chave é protegida pelo Windows via Electron safeStorage no arquivo `gemini-v1.bin`. Não é preciso reiniciar. A chave salva pelo painel tem prioridade sobre a variável do Windows, que tem prioridade sobre o arquivo `.env`. A opção **Remover chave** apaga somente a cópia salva no painel. Se você já usava uma chave por variável ou arquivo, ela poderá voltar a ser usada. O app não altera essas fontes. Não envie sua chave a ninguém.
+Você fala e o Jarvis responde só por escrito no painel. Com a visão ligada (Ctrl + Alt + V) e o controle do PC ativado em Painel > Ações, ele abre aplicativos pelo nome, clica, digita, copia e cola. Pede confirmação antes de enviar, apagar, comprar ou pagar, e a cada Enter. Essa escolha depende da intenção informada pelo modelo, então não é uma garantia: deixe fechado o que for sensível. Para interromper use Ctrl + Alt + P. O modo 9Router e a voz local foram removidos.
 
 ## Usar e testar o Gemini Live
 
@@ -73,7 +56,7 @@ A sessão usa compressão de contexto e até três tentativas de reconexão apó
 
 ## Desenvolvimento
 
-Para compilar o instalador use Windows x64 com Node.js 24, Python 3.13 x64 com pip e o launcher py. A etapa local/prepare.py baixa e verifica os modelos, prepara o Python embarcado e testa uma fala sintética. Consulte local/NOTICE.md. Com Node.js 24, execute na pasta `desktop-live`:
+Para compilar o instalador use Windows x64 com Node.js 24. Com Node.js 24, execute na pasta `desktop-live`:
 
 ```powershell
 npm ci

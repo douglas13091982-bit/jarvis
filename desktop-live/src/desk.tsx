@@ -1,4 +1,4 @@
-import { Provider } from './router'
+import { GeminiSettings } from './gemini'
 import { useState } from 'react'
 import { themes, voices, sizes, type Desk, type tabs } from '../electron/desk'
 const days = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb']
@@ -7,11 +7,9 @@ export function DeskPanel({
   desk,
   tab,
   keyStatus,
-  router,
   busy,
 }: {
   desk: Desk
-  router: import('../electron/router').RouterState
   keyStatus: import('../electron/shared').KeyStatus
   busy: boolean
   tab: (typeof tabs)[number]
@@ -45,7 +43,7 @@ export function DeskPanel({
       )}
       {tab === 'Ajustes' ? (
         <section className="list extras">
-          <Provider state={router} keys={keyStatus} busy={busy} voice={prefs.voice} />
+          <GeminiSettings status={keyStatus} busy={busy} voice={prefs.voice} />
           <article className="customize">
             <div className="demo" data-theme={prefs.theme} data-size={prefs.size}>
               <div className="orb" style={{ '--level': 0 } as React.CSSProperties}>

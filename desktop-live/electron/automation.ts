@@ -12,7 +12,8 @@ import type { Organizer } from './organizer'
 import path from 'node:path'
 import { ChromeProfile, WebActions } from './browser'
 import { Supervisor, Refusal, check, field, site, createText, fileName } from './policy'
-import { launch, operate } from './operator'
+import { operate } from './operator'
+import { openApp } from './apps'
 import { computerTools, type ActionUpdate, type ToolResult } from './controls'
 
 const labels: Record<string, string> = {
@@ -39,6 +40,7 @@ export function installAutomation(o: {
   fromPanel: (e: IpcMainInvokeEvent) => boolean
   voice: () => boolean
   vision: () => boolean
+  stepAside: () => void
   refresh: () => void
 }) {
   const chrome = new ChromeProfile(path.join(app.getPath('userData'), 'chrome-perfil'))
@@ -204,8 +206,7 @@ export function installAutomation(o: {
           return web.run(page, a, w)
         }
         if (name === 'abrir_programa') {
-          await launch(a.programa)
-          return { abertura_solicitada: true }
+          return { abertura_solicitada: await openApp(a.programa) }
         }
         if (name === 'abrir_pasta') {
           const folder = folders.get(a.pasta)
@@ -232,7 +233,7 @@ export function installAutomation(o: {
           visualJob = true
           try {
             return await operate(a, w, {
-              selected,
+              stepAside: o.stepAside,
               key: o.key,
               visible: o.vision,
               exe: path.join(

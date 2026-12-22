@@ -38,8 +38,8 @@ export const pcDeclarations = [
   ),
   tool(
     'abrir_programa',
-    'Solicita a abertura de um aplicativo no Windows.',
-    { programa: choice('notepad', 'calc', 'paint') },
+    'Abre qualquer aplicativo instalado no Windows pelo nome do Menu Iniciar.',
+    { programa: str('Nome do aplicativo, por exemplo Bloco de Notas, Excel, WhatsApp') },
     ['programa'],
   ),
   tool(
@@ -62,12 +62,12 @@ export const pcDeclarations = [
   ),
   tool(
     'operar_programa',
-    'Usa o operador visual Gemini para agir no Windows. Precisa de visão ativada. Para outro aplicativo o usuário deve selecionar a janela no painel. Evite se basta abrir.',
+    'Usa o operador visual para clicar, digitar, copiar e colar em qualquer aplicativo. Precisa de visão ativada. Passe a tarefa completa.',
     {
-      programa: choice('notepad', 'calc', 'paint', 'janela'),
+      programa: str('Aplicativo para abrir antes de começar. Omita para usar a janela da frente.'),
       tarefa: str('Tarefa específica pedida pelo usuário'),
     },
-    ['programa', 'tarefa'],
+    ['tarefa'],
   ),
 ]
 const routineId = { id: str('Identificador retornado por listar_rotinas') }

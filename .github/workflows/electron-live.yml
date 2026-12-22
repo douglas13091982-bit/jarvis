@@ -2,7 +2,7 @@ name: Jarvis Live Electron - Windows
 on:
   workflow_dispatch:
   push:
-    branches: [feature/gemini-live-reference-upgrade]
+    branches: [feature/gemini-live-reference-upgrade, claude/jarvis-operador]
     paths: ['desktop-live/**', '.github/workflows/electron-live.yml']
 permissions:
   contents: read

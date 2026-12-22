@@ -5,9 +5,13 @@ import path from 'node:path'
 import assert from 'node:assert/strict'
 import { setTimeout as delay } from 'node:timers/promises'
 import { createText } from '../electron/policy.ts'
-import { executable } from '../electron/operator.ts'
+import { listApps } from '../electron/apps.ts'
 if (process.platform !== 'win32' || process.env.GITHUB_ACTIONS !== 'true')
   throw Error('Apenas para o runner Windows isolado.')
+// Menu Iniciar real do Windows: confere a listagem usada para abrir aplicativos.
+const apps = await listApps()
+assert.ok(apps.length > 5)
+console.log('Aplicativos encontrados no Menu Iniciar: ' + apps.length)
 const desktop = path.join(process.env.USERPROFILE!, 'Desktop')
 await mkdir(desktop, { recursive: true })
 const name = await createText(
@@ -20,7 +24,7 @@ const file = path.join(desktop, name)
 try {
   assert.equal(await readFile(file, 'utf8'), 'Teste de escrita — Jarvis')
   console.log('Arquivo da Área de Trabalho criado e lido.')
-  const child = spawn(executable('notepad'), [file], { shell: false, stdio: 'ignore' })
+  const child = spawn(path.join(process.env.SystemRoot!, 'System32', 'notepad.exe'), [file], { shell: false, stdio: 'ignore' })
   try {
     await new Promise<void>((ok, fail) => {
       child.once('spawn', () => ok())

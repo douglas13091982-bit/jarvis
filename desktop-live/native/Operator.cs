@@ -10,6 +10,7 @@ using System.Threading;
 
 // One request per process. The parent sends data on stdin, never a shell command.
 class Operator {
+    const string Blocked="powershell|cmd$|terminal|pwsh|regedit|taskmgr|conhost|credential|consent|jarvis|mmc$|wscript|cscript";
     [DllImport("user32")] static extern bool SetProcessDPIAware();
     [DllImport("user32")] static extern IntPtr GetForegroundWindow();
     [DllImport("user32")] static extern bool SetForegroundWindow(IntPtr h);
@@ -35,7 +36,7 @@ class Operator {
     static int Scale(int value,int size){if(value<0||value>999)throw new Exception();return (int)Math.Round(value*(size-1)/999.0);}
     static void PointAt(int x,int y){
         Guard();Point p=new Point(Scale(x,bounds.Width),Scale(y,bounds.Height));
-        if(GetAncestor(WindowFromPoint(p),2)!=target||!SetCursorPos(p.X,p.Y))throw new Exception();
+        if(Owner(GetAncestor(WindowFromPoint(p),2))!=pid||!SetCursorPos(p.X,p.Y))throw new Exception();
     }
     static void Prepare(string name,long requested){
         IntPtr h=new IntPtr(requested);
@@ -51,10 +52,20 @@ class Operator {
         if(h==IntPtr.Zero)throw new Exception();
         target=h;pid=Owner(h);
         string proc=Process.GetProcessById(pid).ProcessName.ToLowerInvariant();
-        if(System.Text.RegularExpressions.Regex.IsMatch(proc,"powershell|cmd$|terminal|pwsh|regedit|taskmgr|conhost|credential|consent|jarvis|mmc$|wscript|cscript|explorer$|chrome$|msedge$|firefox$"))throw new Exception();
+        if(System.Text.RegularExpressions.Regex.IsMatch(proc,Blocked))throw new Exception();
         ShowWindow(h,9);
         if(!Screen.FromHandle(h).Primary)MoveWindow(h,12,12,bounds.Width-40,bounds.Height-80,true);
         ShowWindow(h,3);SetForegroundWindow(h);Thread.Sleep(350);Guard();
+        Console.WriteLine(h.ToInt64()+":"+pid);
+    }
+    // Prende a ação à janela que já está na frente, sem mover nem maximizar.
+    static void Front(){
+        IntPtr h=GetForegroundWindow();
+        if(h==IntPtr.Zero)throw new Exception();
+        target=h;pid=Owner(h);
+        string proc=Process.GetProcessById(pid).ProcessName.ToLowerInvariant();
+        if(System.Text.RegularExpressions.Regex.IsMatch(proc,Blocked))throw new Exception();
+        Guard();
         Console.WriteLine(h.ToInt64()+":"+pid);
     }
     static void Capture(){
@@ -73,6 +84,7 @@ class Operator {
         try{
             SetProcessDPIAware();bounds=Screen.PrimaryScreen.Bounds;
             string op=Console.ReadLine();
+            if(op=="front"){Front();return 0;}
             if(op=="test"){Console.WriteLine(Scale(999,1280));return 0;}
             if(op=="prepare"){Prepare(Console.ReadLine(),long.Parse(Console.ReadLine()));return 0;}
             string[] binding=Console.ReadLine().Split(':');target=new IntPtr(long.Parse(binding[0]));pid=int.Parse(binding[1]);Guard();
@@ -96,7 +108,7 @@ class Operator {
             }else if(op=="drag_and_drop"){
                 string[] end=value.Split(',');
                 Point to=new Point(Scale(int.Parse(end[0]),bounds.Width),Scale(int.Parse(end[1]),bounds.Height));
-                if(GetAncestor(WindowFromPoint(to),2)!=target)throw new Exception();
+                if(Owner(GetAncestor(WindowFromPoint(to),2))!=pid)throw new Exception();
                 INPUT movement=M(32769,0);movement.payload.mouse.x=to.X*65535/(bounds.Width-1);movement.payload.mouse.y=to.Y*65535/(bounds.Height-1);
                 Send(M(2,0),movement,M(4,0));
             }else if(op!="move")throw new Exception();

@@ -19,9 +19,6 @@ import type { Notice, Preferences, Routine } from './desk'
 import { Notebook } from './journal'
 import type { Command, Caption, TokenResult } from './shared'
 import { GeminiKeys, cleanKey } from './gemini'
-import { Router } from './router'
-import { Voice } from './voice'
-import { execFileSync } from 'node:child_process'
 type Event = IpcMainEvent | IpcMainInvokeEvent
 export function installFeatures(
   orb: BrowserWindow,
@@ -55,61 +52,24 @@ export function installFeatures(
     e.senderFrame?.url === url + hash
   const fromOrb = (e: Event) => origin(e, orb)
   const fromPanel = (e: Event) => origin(e, panel, '#panel')
-  const router = new Router(app.getPath('userData'), safeStorage)
-  const voiceDir = path.join(
-    app.isPackaged ? process.resourcesPath : path.join(app.getAppPath(), 'dist-electron'),
-    'voice',
-  )
-  const local = new Voice(voiceDir, (event) => {
-    if (!orb.isDestroyed() && active && router.state.enabled)
-      orb.webContents.send('router:event', event)
-  })
-  ipcMain.handle('router:enabled', (e) => fromOrb(e) && router.state.enabled)
-  ipcMain.handle('router:manage', async (e, action, model, key) => {
-    const allowed = () =>
-      fromPanel(e) && !active && !vision && !locked && !suspended && !closed && !smoke
-    if (
-      !allowed() ||
-      typeof key !== 'string' ||
-      typeof model !== 'string' ||
-      key.length > 1024 ||
-      model.length > 180
-    )
-      return { ok: false, message: 'Encerre a conversa com Ctrl + Alt + P para editar.' }
-    if (action === 'open') {
-      await shell.openExternal('http://127.0.0.1:20128/dashboard/combos')
-      return { ok: true, message: 'Configure o combo no navegador e volte ao Jarvis.' }
-    }
-    const result = await router.manage(action, model, key, allowed)
-    if (result.ok && action !== 'list') {
-      automation.reset()
-      clearError()
-    }
-    return result
-  })
-  const allowedLocal = (e: Event) =>
-    fromOrb(e) &&
-    active &&
-    !smoke &&
-    !locked &&
-    !suspended &&
-    !closed &&
-    orb.isVisible() &&
-    router.state.enabled
-  ipcMain.handle('router:start', (e) => {
-    if (!allowedLocal(e)) return false
-    try {
-      local.start(router.chat())
-      return true
-    } catch {
-      return false
-    }
-  })
-  ipcMain.on('router:pcm', (e, data) => {
-    if (allowedLocal(e)) local.audio(data)
-  })
+  let asked = ''
   function refresh() {
     panel?.webContents.send('live:command', 'refresh')
+    // Sem fala, a pergunta de confirmação precisa aparecer na tela.
+    const id = automation.snapshot().pending?.id ?? ''
+    if (id && id !== asked) reveal()
+    asked = id
+  }
+  function reveal() {
+    if (smoke || locked || suspended || closed) return
+    if (!panel) {
+      destination = 'review'
+      panel = aux('panel', true)
+    } else {
+      panel.showInactive()
+      panel.moveTop()
+    }
+    deliver()
   }
   let destination: Command | undefined
   let listening = false
@@ -197,7 +157,10 @@ export function installFeatures(
     fromOrb,
     fromPanel,
     refresh,
-    voice: () => active && !router.state.enabled,
+    voice: () => active,
+    stepAside: () => {
+      if (panel?.isFocused()) panel.blur()
+    },
     vision: () =>
       vision && active && orb.isVisible() && screen.getPrimaryDisplay().id === primaryId,
   })
@@ -209,7 +172,7 @@ export function installFeatures(
       return
     }
     book.record({ user: '', assistant: n.label, sources: [] }, false)
-    if (!router.state.enabled) orb.webContents.send('desk:notify', n)
+    orb.webContents.send('desk:notify', n)
     refresh()
   }
   function fire(r: Routine) {
@@ -259,7 +222,6 @@ export function installFeatures(
     refresh()
   }
   function end() {
-    local.stop()
     automation.stopProject()
     automation.reset()
     disable()
@@ -267,10 +229,6 @@ export function installFeatures(
     send('stop')
   }
   function toggleVision() {
-    if (router.state.enabled) {
-      showPanel('settings')
-      return
-    }
     if (!orb.isVisible()) orb.showInactive()
     if (vision) {
       disable()
@@ -283,7 +241,7 @@ export function installFeatures(
     send('vision')
     refresh()
   }
-  function aux(kind: 'panel' | 'card') {
+  function aux(kind: 'panel' | 'card', quiet = false) {
     const isCard = kind === 'card'
     const b = orb.getBounds(),
       a = screen.getDisplayMatching(b).workArea
@@ -323,7 +281,7 @@ export function installFeatures(
     w.webContents.on('will-navigate', (e) => e.preventDefault())
     w.webContents.on('will-attach-webview', (e) => e.preventDefault())
     w.once('ready-to-show', () => {
-      if (isCard) w.showInactive()
+      if (isCard || quiet) w.showInactive()
       else w.show()
     })
     w.on('closed', () => {
@@ -343,7 +301,7 @@ export function installFeatures(
   function showPanel(target?: 'sources' | 'settings' | 'review') {
     destination =
       target ??
-      (!smoke && !router.state.enabled && !keys.status().configured ? 'settings' : undefined)
+      (!smoke && !keys.status().configured ? 'settings' : undefined)
     if (!panel) panel = aux('panel')
     else {
       if (panel.isMinimized()) panel.restore()
@@ -369,7 +327,6 @@ export function installFeatures(
       ? {
           ...book.data,
           caption,
-          router: router.state,
           keyStatus: keys.status(),
           desk: desk.snapshot(automation.building),
           active,
@@ -483,13 +440,9 @@ export function installFeatures(
   })
   return {
     shutdown: () => {
-      local.stop()
       closed = true
       clearInterval(clock)
       return automation.close()
-    },
-    get routing() {
-      return router.state.enabled
     },
     get pending() {
       return !!automation.snapshot().pending
@@ -501,9 +454,10 @@ export function installFeatures(
       return vision
     },
     setActive(value: boolean) {
+      const starting = value && !active
       active = value
+      if (starting) reveal()
       if (!value) {
-        local.stop()
         automation.reset()
         disable()
         dismiss()
@@ -512,14 +466,6 @@ export function installFeatures(
     },
     async smokeCheck() {
       if (!smoke) return
-      if (app.isPackaged) {
-        execFileSync(path.join(voiceDir, 'python.exe'), ['-I', '-B', 'voice.py', '--test'], {
-          cwd: voiceDir,
-          stdio: 'inherit',
-          timeout: 25000,
-        })
-        console.log('Motor Pipecat empacotado OK')
-      }
       const clean = await orb.webContents.executeJavaScript(
         "!!document.querySelector('.orb') && !document.querySelector('.caption,.strip,.panel-open,.approve') && !document.body.innerText.trim()",
       )
@@ -586,21 +532,6 @@ export function installFeatures(
             )
               throw Error('Painel da chave')
             console.log('Campo de chave protegido OK')
-            if (
-              !(await wc.executeJavaScript(
-                "document.body.innerText.includes('9Router') && !!document.querySelector('#router-tab')",
-              ))
-            )
-              throw Error('Aba do 9Router ausente')
-            await wc.executeJavaScript("document.querySelector('#router-tab').click()")
-            await new Promise((ok) => setTimeout(ok, 250))
-            if (
-              !(await wc.executeJavaScript(
-                "document.body.innerText.includes('Testar e ativar') && !!document.querySelector('input[type=password]')",
-              ))
-            )
-              throw Error('Preferências do 9Router')
-            console.log('Painel do 9Router OK')
             console.log('Painel OK - skills, agenda e ajustes')
             if (!app.isPackaged) {
               const when = new Date(Date.now() + 60000)

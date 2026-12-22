@@ -18,9 +18,6 @@ export type View = {
   sources: number
 }
 type Run = {
-  routed?: boolean
-  listening?: boolean
-  off?: () => void
   capture: AudioContext
   output: AudioContext
   stream?: MediaStream
@@ -129,7 +126,6 @@ export class LiveController {
     const r = this.run
     this.run = null
     if (r) {
-      r.off?.()
       this.record(r, false)
       clearTimeout(r.wait)
       r.feed.stop()
@@ -236,10 +232,7 @@ export class LiveController {
     try {
       await Promise.all([capture.resume(), output.resume()])
       if (!owns()) return
-      r.routed = await this.api.routing()
-      if (!owns()) return
-      if (r.routed) this.update({ message: 'Iniciando voz local…' })
-      const configured = r.routed || (await this.api.configured())
+      const configured = await this.api.configured()
       if (!owns()) return
       if (!configured) {
         this.stop('Chave Gemini ausente. Abra Configurar voz e IA pelo menu da esfera.', true)
@@ -277,13 +270,6 @@ export class LiveController {
       r.silent.gain.value = 0
       r.node.port.onmessage = (e: MessageEvent<{ pcm: ArrayBuffer; level: number }>) => {
         if (!owns() || this.announcer.speaking) return
-        if (r.routed) {
-          if (r.listening && !r.playback.playing) {
-            this.api.localPcm(pcmToBase64(e.data.pcm))
-            this.update({ level: e.data.level })
-          }
-          return
-        }
         if (!connection.session) return
         try {
           connection.session.sendRealtimeInput({
@@ -298,42 +284,7 @@ export class LiveController {
       r.node.connect(r.silent)
       r.silent.connect(capture.destination)
       clearTimeout(r.wait)
-      if (r.routed) {
-        r.off = this.api.localEvent((event) => {
-          if (!owns()) return
-          r.listening = false
-          if (event.kind === 'error') {
-            this.stop(event.text, true)
-            return
-          }
-          if (event.kind === 'ready') {
-            r.listening = true
-            this.update({ status: 'listening', message: '' })
-          }
-          if (event.kind === 'thinking')
-            this.update({ status: 'connecting', level: 0, message: 'Transcrevendo no computador…' })
-          if (event.kind === 'heard') {
-            r.user = event.text
-            this.update({ user: r.user, assistant: '', message: 'Aguardando o 9Router…' })
-          }
-          if (event.kind === 'answer') {
-            r.assistant = event.text
-            this.update({ assistant: r.assistant, message: 'Preparando a voz…' })
-            this.record(r, true)
-          }
-          if (event.kind === 'audio') {
-            this.update({ status: 'speaking', message: '' })
-            try {
-              r.playback.play(event.pcm, 22050)
-              r.listening = true
-            } catch {
-              this.stop('Não consegui reproduzir a voz local.', true)
-            }
-          }
-        })
-        if (!(await this.api.localStart()) && owns())
-          this.stop('Não consegui iniciar a voz. Confira o 9Router em Ajustes.', true)
-      } else void connection.open()
+      void connection.open()
     } catch (e) {
       if (owns())
         this.stop(explainError(undefined, e instanceof Error ? e.name + ' ' + e.message : ''), true)
@@ -406,13 +357,6 @@ export class LiveController {
         ])
       if (r.user || r.assistant || r.sources.length)
         this.update({ user: r.user, assistant: r.assistant, sources: r.sources.length })
-      if (!c.interrupted)
-        for (const part of c.modelTurn?.parts ?? []) {
-          if (part.inlineData?.data && part.inlineData.mimeType?.startsWith('audio/pcm')) {
-            this.update({ status: 'speaking' })
-            r.playback.play(part.inlineData.data)
-          }
-        }
       if (c.turnComplete) {
         if (this.pendingId && !c.interrupted) {
           if (this.armed && r.user.trim()) void this.api.answer(this.pendingId, r.user.trim())
