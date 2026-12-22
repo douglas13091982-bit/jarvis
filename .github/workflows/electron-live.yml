@@ -82,3 +82,5 @@ jobs:
             --prerelease --latest=false `
             --title 'Jarvis Live 0.21.0 (teste Windows)' `
             --notes 'Instalador da atualização do Claude, commit 1b40d185a36618258904e3f2936fcace7f97dc0a. Verifique o SHA-256 antes de instalar.'
+
+# Solicitação de build do Douglas após reativação do GitHub Actions (22/12/2026).
