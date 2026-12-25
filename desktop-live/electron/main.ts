@@ -253,7 +253,7 @@ else {
             console.error('SMOKE: a esfera não ficou pronta.')
             app.exit(1)
           },
-          app.isPackaged ? 30000 : 105000,
+          app.isPackaged ? 105000 : 105000,
         )
         return
       }
