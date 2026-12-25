@@ -48,8 +48,9 @@ export function listApps() {
   })
   return cache
 }
-export async function openApp(name: unknown) {
+export async function openApp(name: unknown, signal?: AbortSignal) {
   const found = findApp(await listApps(), name)
+  signal?.throwIfAborted()
   await new Promise<void>((resolve, reject) => {
     const cp = spawn(system('explorer.exe'), ['shell:AppsFolder\\' + found.AppID], {
       shell: false,

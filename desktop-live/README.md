@@ -71,3 +71,6 @@ O teste gráfico usa pasta temporária e exemplos locais, sem abrir microfone, t
 [Visão](https://aistudio.google.com/docs/live-api/capabilities) · [Ferramentas](https://aistudio.google.com/docs/live-api/tools) · [Sessões](https://aistudio.google.com/docs/live-api/session-management)
 
 O build Windows também compila o auxiliar local em C# usando o compilador .NET Framework x64. O workflow testa um perfil temporário do Chrome em uma página simulada, a criação e remoção de texto no diretório Desktop do runner e a abertura do Bloco de Notas. Os testes não operam o mouse real nem usam credenciais.
+
+## Versão 0.22: opção Ollama local (experimental)
+Abra o Ollama já instalado. No Jarvis use Ajustes > Ollama > Listar modelos, selecione um modelo local (por exemplo qwen2.5:3b) e Testar e ativar. Nenhuma chave necessária. O modelo não é baixado automaticamente. Whisper e Piper continuam embarcados, e o áudio permanece no computador. Para abrir Calculadora, Bloco de Notas ou Paint, inicie a conversa, ative Permitir controle em Ações e diga explicitamente “abra a calculadora”. Este modo não usa visão, navegação automática nem execução livre de comandos. O Gemini segue disponível como modo separado. Nenhuma troca silenciosa para nuvem é feita.

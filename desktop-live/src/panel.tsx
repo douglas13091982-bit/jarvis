@@ -89,7 +89,7 @@ export function Panel() {
         </strong>
         <div className="state">
           <button className="config-link" onClick={() => select('Ajustes')}>
-            Voz e IA
+            {book?.router.enabled ? 'Ollama' : 'Voz e IA'}
           </button>
           <i className={book?.active ? 'ok' : ''} />
           {book?.active ? 'Voz ligada' : 'Em espera'}
@@ -118,7 +118,7 @@ export function Panel() {
           {live.message}
         </p>
       )}
-      {(tab === 'Histórico' || tab === 'Ações') &&
+      {tab === 'Histórico' &&
         live &&
         !live.error &&
         (live.user || live.assistant || live.message || live.notice) && (
@@ -141,6 +141,7 @@ export function Panel() {
           <DeskPanel
             key={tab}
             desk={book.desk}
+            router={book.router}
             keyStatus={book.keyStatus}
             busy={book.active || book.vision}
             tab={tab as (typeof tabs)[number]}
@@ -347,7 +348,7 @@ function Actions({ book }: { book?: Snapshot }) {
               {enabled
                 ? 'Ativo nesta sessão de voz. Ctrl + Alt + P interrompe a sessão.'
                 : book?.active
-                  ? 'Permite ao Gemini ler páginas do Chrome do Jarvis e propor ações.'
+                  ? 'Permite ações no PC durante a sessão. No modo Ollama, somente abrir aplicativos básicos.'
                   : 'Inicie a voz com Ctrl + Alt + J para permitir o controle.'}
             </p>
           </div>

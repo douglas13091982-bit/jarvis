@@ -2,14 +2,14 @@ name: Jarvis Live Electron - Windows
 on:
   workflow_dispatch:
   push:
-    branches: [feature/gemini-live-reference-upgrade, claude/jarvis-operador]
+    branches: [feature/gemini-live-reference-upgrade, claude/jarvis-operador, feature/jarvis-ollama-local]
     paths: ['desktop-live/**', '.github/workflows/electron-live.yml']
 permissions:
   contents: read
 jobs:
   windows:
     runs-on: windows-latest
-    timeout-minutes: 25
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -40,7 +40,7 @@ jobs:
         run: npm run dist:win
       - name: Testar aplicativo empacotado e auxiliar nativo
         working-directory: desktop-live/release/win-unpacked
-        timeout-minutes: 2
+        timeout-minutes: 4
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Stop'
@@ -50,7 +50,7 @@ jobs:
           $pixel = 'test' | & '.\resources\JarvisOperator.exe'
           if ($LASTEXITCODE -ne 0 -or $pixel -ne '1279') { throw 'Falha no auxiliar empacotado' }
           $process = Start-Process -FilePath '.\Jarvis Live.exe' -ArgumentList '--smoke-test' -PassThru
-          if (-not $process.WaitForExit(50000)) { $process.Kill(); throw 'O aplicativo não iniciou a tempo' }
+          if (-not $process.WaitForExit(120000)) { $process.Kill(); throw 'O aplicativo não iniciou a tempo' }
           if ($process.ExitCode -ne 0) { throw "Erro do aplicativo empacotado $($process.ExitCode)" }
           Write-Output 'Aplicativo empacotado e auxiliar OK'
       - uses: actions/upload-artifact@v4

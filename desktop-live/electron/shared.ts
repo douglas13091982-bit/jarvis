@@ -16,6 +16,15 @@ export type Caption = {
   error: boolean
 }
 export interface JarvisAPI {
+  router(
+    action: import('./router').RouterAction,
+    model?: string,
+    key?: string,
+  ): Promise<import('./router').Result>
+  routing(): Promise<boolean>
+  localStart(): Promise<boolean>
+  localPcm(data: string): void
+  localEvent(fn: (e: import('./router').VoiceEvent) => void): () => void
   beginKey(value: string): Promise<TokenResult & { id?: string }>
   finishKey(id: string, ok: boolean): Promise<boolean>
   removeKey(): Promise<boolean>

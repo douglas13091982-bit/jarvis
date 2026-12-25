@@ -19,6 +19,11 @@ import type { Notice, Preferences, Routine } from './desk'
 import { Notebook } from './journal'
 import type { Command, Caption, TokenResult } from './shared'
 import { GeminiKeys, cleanKey } from './gemini'
+import { Router, type LocalAction } from './router'
+import { Voice } from './voice'
+import { execFileSync } from 'node:child_process'
+import { openApp } from './apps'
+import { localAppIntent } from './local-intent'
 type Event = IpcMainEvent | IpcMainInvokeEvent
 export function installFeatures(
   orb: BrowserWindow,
@@ -52,6 +57,63 @@ export function installFeatures(
     e.senderFrame?.url === url + hash
   const fromOrb = (e: Event) => origin(e, orb)
   const fromPanel = (e: Event) => origin(e, panel, '#panel')
+  const router = new Router(app.getPath('userData'), safeStorage)
+  const voiceDir = path.join(
+    app.isPackaged ? process.resourcesPath : path.join(app.getAppPath(), 'dist-electron'),
+    'voice',
+  )
+  const local = new Voice(voiceDir, (event) => {
+    if (!orb.isDestroyed() && active && router.state.enabled)
+      orb.webContents.send('router:event', event)
+  })
+  ipcMain.handle('router:enabled', (e) => fromOrb(e) && router.state.enabled)
+  ipcMain.handle('router:manage', async (e, action, model, key) => {
+    const allowed = () =>
+      fromPanel(e) && !active && !vision && !locked && !suspended && !closed && !smoke
+    if (
+      !allowed() ||
+      typeof key !== 'string' ||
+      typeof model !== 'string' ||
+      key.length > 1024 ||
+      model.length > 180
+    )
+      return { ok: false, message: 'Encerre a conversa com Ctrl + Alt + P para editar.' }
+    const result = await router.manage(action, model, key, allowed)
+    if (result.ok && action !== 'list') {
+      automation.reset()
+      clearError()
+    }
+    return result
+  })
+  const allowedLocal = (e: Event) =>
+    fromOrb(e) &&
+    active &&
+    !smoke &&
+    !locked &&
+    !suspended &&
+    !closed &&
+    orb.isVisible() &&
+    router.state.enabled
+  ipcMain.handle('router:start', (e) => {
+    if (!allowedLocal(e)) return false
+    try {
+      local.start(router.chat(localAction))
+      return true
+    } catch {
+      return false
+    }
+  })
+  ipcMain.on('router:pcm', (e, data) => {
+    if (allowedLocal(e)) local.audio(data)
+  })
+  const localAction: LocalAction = async (text, signal) => {
+    const program = localAppIntent(text)
+    if (!program) return undefined
+    if (!active || !orb.isVisible() || locked || suspended || closed || !router.state.enabled || !automation.snapshot().enabled) return 'Ative Permitir controle na aba Ações do painel para abrir aplicativos.'
+    signal.throwIfAborted()
+    try { await openApp(program, signal); automation.log('Abertura solicitada: '+program, 'done'); return 'Solicitei a abertura de '+program+'.' }
+    catch { return 'Não consegui abrir '+program+'.' }
+  }
   let asked = ''
   function refresh() {
     panel?.webContents.send('live:command', 'refresh')
@@ -172,7 +234,7 @@ export function installFeatures(
       return
     }
     book.record({ user: '', assistant: n.label, sources: [] }, false)
-    orb.webContents.send('desk:notify', n)
+    if (!router.state.enabled) orb.webContents.send('desk:notify', n)
     refresh()
   }
   function fire(r: Routine) {
@@ -222,6 +284,7 @@ export function installFeatures(
     refresh()
   }
   function end() {
+    local.stop()
     automation.stopProject()
     automation.reset()
     disable()
@@ -229,6 +292,7 @@ export function installFeatures(
     send('stop')
   }
   function toggleVision() {
+    if (router.state.enabled) { showPanel('settings'); return }
     if (!orb.isVisible()) orb.showInactive()
     if (vision) {
       disable()
@@ -301,7 +365,7 @@ export function installFeatures(
   function showPanel(target?: 'sources' | 'settings' | 'review') {
     destination =
       target ??
-      (!smoke && !keys.status().configured ? 'settings' : undefined)
+      (!smoke && (router.state.enabled ? !router.state.model : !keys.status().configured) ? 'settings' : undefined)
     if (!panel) panel = aux('panel')
     else {
       if (panel.isMinimized()) panel.restore()
@@ -327,6 +391,7 @@ export function installFeatures(
       ? {
           ...book.data,
           caption,
+          router: router.state,
           keyStatus: keys.status(),
           desk: desk.snapshot(automation.building),
           active,
@@ -440,10 +505,12 @@ export function installFeatures(
   })
   return {
     shutdown: () => {
+      local.stop()
       closed = true
       clearInterval(clock)
       return automation.close()
     },
+    get routing() { return router.state.enabled },
     get pending() {
       return !!automation.snapshot().pending
     },
@@ -458,6 +525,7 @@ export function installFeatures(
       active = value
       if (starting) reveal()
       if (!value) {
+        local.stop()
         automation.reset()
         disable()
         dismiss()
@@ -466,6 +534,10 @@ export function installFeatures(
     },
     async smokeCheck() {
       if (!smoke) return
+      if (app.isPackaged) {
+        execFileSync(path.join(voiceDir, 'python.exe'), ['-I', '-B', 'voice.py', '--test'], {cwd: voiceDir, stdio:'inherit', timeout: 80000})
+        console.log('Motor local empacotado OK')
+      }
       const clean = await orb.webContents.executeJavaScript(
         "!!document.querySelector('.orb') && !document.querySelector('.caption,.strip,.panel-open,.approve') && !document.body.innerText.trim()",
       )
@@ -524,7 +596,10 @@ export function installFeatures(
             }
             await testTab('Skills', 'Responder comentário')
             await testTab('Notas', '09:30: gravar vídeo')
-            await testTab('Ajustes', 'Charon')
+            await testTab('Ajustes', 'Ollama')
+            if (!(await wc.executeJavaScript("!!document.querySelector('#router-models') && document.body.innerText.includes('Testar e ativar')"))) throw Error('Painel Ollama')
+            await wc.executeJavaScript("document.querySelector('#gemini-tab').click()")
+            await new Promise(ok=>setTimeout(ok,250))
             if (
               !(await wc.executeJavaScript(
                 "!!document.querySelector('input[type=password]') && document.body.innerText.includes('Testar e salvar')",

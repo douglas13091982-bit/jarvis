@@ -4,6 +4,7 @@ export type Diagram = { title: string; steps: string[] }
 export type Memory = { id: string; at: number; text: string }
 export type Journal = { memories: Memory[]; history: (Turn & { at: number })[] }
 export type Snapshot = Journal & {
+  router: import('./router').RouterState
   keyStatus: import('./shared').KeyStatus
   caption: import('./shared').Caption
   desk: import('./desk').Desk

@@ -1,6 +1,6 @@
 {
   "name": "jarvis-live-desktop",
-  "version": "0.21.0",
+  "version": "0.22.0",
   "private": true,
   "description": "Jarvis Live — assistente flutuante para Windows",
   "author": "Douglas Jelinsky",
@@ -11,7 +11,7 @@
     "build": "tsc --noEmit && vite build && esbuild electron/main.ts electron/preload.ts --bundle --platform=node --format=cjs --external:electron --external:playwright-core --outdir=dist-electron --out-extension:.js=.cjs && node native/build.cjs",
     "test": "node --experimental-strip-types --test tests/*.test.ts",
     "smoke": "electron . --smoke-test",
-    "dist:win": "npm run build && electron-builder --win nsis --x64 --publish never"
+    "dist:win": "npm run build && node local/prepare.cjs && electron-builder --win nsis --x64 --publish never"
   },
   "dependencies": {
     "@google/genai": "^3.7.0",
@@ -42,6 +42,7 @@
       "dist-electron/**/*",
       "package.json",
       "!dist-electron/*.exe",
+      "!dist-electron/voice/**",
       "!dist-electron/assets/**"
     ],
     "win": {
@@ -67,6 +68,10 @@
           "build.mjs",
           "!node_modules/**"
         ]
+      },
+      {
+        "from": "dist-electron/voice",
+        "to": "voice"
       }
     ]
   }
